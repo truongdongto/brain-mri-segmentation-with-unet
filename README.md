@@ -1,0 +1,126 @@
+# Brain MRI Segmentation (LGG) with U-Net
+
+Segmenting FLAIR abnormalities in brain MRI of lower-grade glioma (LGG) patients with a
+U-Net, evaluated on **patient-level splits** so that no patient appears in both training
+and test data.
+
+> Work in progress. See the [roadmap](#roadmap).
+
+## Dataset
+
+[LGG MRI Segmentation](https://www.kaggle.com/datasets/mateuszbuda/lgg-mri-segmentation)
+(Buda et al., 2019): brain MRI of 110 patients from The Cancer Genome Atlas (TCGA)
+lower-grade glioma collection, obtained from The Cancer Imaging Archive (TCIA).
+
+- About 3.9k axial slices, 256×256, 3 channels (pre-contrast, FLAIR, post-contrast)
+- Manual binary masks of FLAIR abnormality
+- `data.csv`: clinical data and tumour genomic clusters per patient
+
+## Project structure
+
+```
+├── configs/            YAML configs: default.yaml + experiment configs that override it
+├── data/               raw/ and processed/ are git-ignored; splits.csv is committed
+├── notebooks/          01_eda.ipynb, then error analysis and shape analysis
+├── reports/figures/    figures used in the README and write-up
+├── scripts/            download_data.sh
+├── src/brainseg/
+│   ├── data/           index.py (slice table), dataset.py, split.py, transforms.py
+│   ├── models/         unet.py (from scratch)
+│   ├── config.py       config loading with inheritance and CLI overrides
+│   ├── utils.py        seeding, device selection, run directories
+│   ├── viz.py          MRI + mask plotting helpers
+│   ├── losses.py, metrics.py
+│   └── train.py, evaluate.py, predict.py
+├── app/                Gradio demo
+└── tests/
+```
+
+## Quickstart
+
+Requires [uv](https://docs.astral.sh/uv/); it installs Python 3.12 if needed.
+
+```bash
+make install        # create .venv, install package + dev tools, git hooks
+make data           # download the dataset (needs a Kaggle API token)
+make test           # run unit tests
+make check-config CONFIG=configs/debug.yaml
+```
+
+Run `make` to list all commands. Notebooks import the package directly
+(`from brainseg.utils import seed_everything`) after `make install`.
+
+### Configuration
+
+Every run reads a YAML config. Experiment configs inherit `configs/default.yaml` with
+`base: default.yaml` and list only what changes. Any value can be overridden on the
+command line; unknown keys raise an error, so typos fail fast:
+
+```bash
+uv run python -m brainseg.train --config configs/debug.yaml train.lr=3e-4 train.epochs=5
+```
+
+Each run writes its resolved config to `outputs/<timestamp>_<experiment_name>/`.
+
+### Training on a GPU (Kaggle / Colab)
+
+```bash
+git clone https://github.com/<your-username>/brain-mri-segmentation.git
+cd brain-mri-segmentation
+pip install -e .
+python -m brainseg.train --config configs/kaggle.yaml
+```
+
+On Colab, point to wherever the data was unzipped:
+`python -m brainseg.train paths.data_dir=/content/data/kaggle_3m`.
+
+### Developing on an Intel Mac
+
+PyTorch's last Intel-Mac release is 2.2.2, which needs NumPy 1.x. `pyproject.toml` pins
+both only on Intel Macs, so local development works on CPU while real training runs on a
+Kaggle or Colab GPU.
+
+## Data insights (EDA)
+
+Full analysis: [notebooks/01_eda.ipynb](notebooks/01_eda.ipynb).
+
+- **Strong class imbalance:** 65% of slices contain no tumour, and tumour is 1% of all pixels.
+- **Tumour size varies 45× between patients.** On 23% of tumour slices the tumour covers less
+  than 1% of the image, mostly at the top or bottom edge of a lesion.
+- **FLAIR carries the signal:** on its own it separates tumour from other head pixels with
+  AUC 0.82, while pre- and post-contrast are at chance. 10 scans lack one or both of them.
+- **Intensities are not standardised:** FLAIR brightness differs 4.5× between scans, so images
+  are normalised per scan.
+- **Tumours are evenly split between hemispheres** in centred heads, so horizontal flips are a
+  safe augmentation and vertical flips are not.
+
+![FLAIR separates tumour from other head pixels; pre- and post-contrast do not](reports/figures/eda_tumour_vs_head_intensity.png)
+
+![Where tumours appear: frequency per pixel over all tumour slices](reports/figures/eda_tumour_heatmap.png)
+
+## Roadmap
+
+- [x] Phase 1: repository setup (structure, config system, reproducibility, tests, linting)
+- [x] Phase 2: exploratory data analysis
+- [ ] Phase 3: data pipeline (patient-level split, augmentation)
+- [ ] Phase 4: baseline U-Net implemented from scratch
+- [ ] Phase 5: experiments (loss functions, pretrained encoders, architectures)
+- [ ] Phase 6: evaluation and error analysis
+- [ ] Phase 7: tumour volume and shape features vs. genomic subtypes
+- [ ] Phase 8: Gradio demo on Hugging Face Spaces
+- [ ] Phase 9: write-up
+
+## Results
+
+Coming in Phase 6.
+
+## Limitations
+
+Educational and research project. Not a medical device and not intended for clinical use.
+
+## Citation
+
+Buda M., Saha A., Mazurowski M. A. *Association of genomic subtypes of lower-grade
+gliomas with shape features automatically extracted by a deep learning algorithm.*
+Computers in Biology and Medicine, 2019, 109: 218–225.
+https://doi.org/10.1016/j.compbiomed.2019.05.002

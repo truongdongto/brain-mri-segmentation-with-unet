@@ -1,0 +1,14 @@
+# Fast local sanity check on CPU: a few patients, 2 epochs.
+base: default.yaml
+
+experiment_name: debug
+# On Intel Macs "auto" picks MPS on the AMD GPU, where some ops are unsupported; CPU is the safe check.
+device: cpu
+
+data:
+  max_patients: 10
+  num_workers: 0
+
+train:
+  epochs: 2
+  batch_size: 4

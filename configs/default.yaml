@@ -1,0 +1,39 @@
+# Base configuration. Experiment configs inherit it with `base: default.yaml`
+# and list only what changes. CLI overrides use key=value, e.g. train.lr=3e-4.
+# Unknown keys raise an error, so typos are caught before a long run starts.
+
+experiment_name: unet-baseline
+seed: 42
+device: auto              # auto | cpu | cuda | mps
+
+paths:
+  data_dir: data/raw/kaggle_3m
+  split_file: data/splits.csv   # patient-level split, saved once and reused by every run
+  output_dir: outputs
+
+data:
+  image_size: 256
+  val_fraction: 0.15      # fractions of *patients*, not slices
+  test_fraction: 0.15
+  max_patients: null      # limit for quick debugging; null = all patients
+  num_workers: 2
+
+model:
+  name: unet
+  in_channels: 3          # pre-contrast, FLAIR, post-contrast
+  out_channels: 1         # binary mask (logits)
+  base_channels: 32
+
+train:
+  epochs: 50
+  batch_size: 16
+  lr: 1.0e-3
+  weight_decay: 1.0e-5
+  loss: bce_dice          # bce | dice | bce_dice | focal_tversky
+  threshold: 0.5          # tune on the validation set (Phase 6), never on test
+  early_stopping_patience: 10
+  deterministic: false    # true = bit-reproducible cuDNN, but slower
+
+logging:
+  tracker: none           # none | wandb
+  project: brain-mri-segmentation

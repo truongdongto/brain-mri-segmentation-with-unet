@@ -1,0 +1,29 @@
+# Data: download with `make data`, never commit
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+
+# Training outputs
+outputs/
+checkpoints/
+*.pt
+*.pth
+*.ckpt
+*.onnx
+wandb/
+mlruns/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Secrets and OS files
+.env
+kaggle.json
+.DS_Store

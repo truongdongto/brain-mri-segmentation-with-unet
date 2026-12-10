@@ -1,0 +1,11 @@
+# Training in a Kaggle notebook with the dataset attached as input.
+# Check the mount path with `!ls /kaggle/input` and adjust data_dir if it differs.
+base: default.yaml
+
+paths:
+  data_dir: /kaggle/input/lgg-mri-segmentation/kaggle_3m
+  split_file: data/splits.csv
+  output_dir: /kaggle/working/outputs
+
+data:
+  num_workers: 4
