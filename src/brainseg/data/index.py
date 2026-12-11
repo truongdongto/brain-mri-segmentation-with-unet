@@ -77,3 +77,42 @@ def build_slice_index(data_dir: str | Path, with_mask_stats: bool = True) -> pd.
         index["tumor_area"] = pd.array(areas, dtype="Int64")
         index["has_tumor"] = index["tumor_area"].fillna(0) > 0
     return index
+
+
+def scan_summary(
+    index: pd.DataFrame, n_volume_bins: int = 3, min_site_scans: int = 5
+) -> pd.DataFrame:
+    """One row per scan: scan_id, patient_id, institution, n_slices, n_tumor_slices,
+    tumor_volume (tumour pixels over all slices), volume_bin and strata.
+
+    - `institution`: the site code inside the patient ID (TCGA_<site>_<id>).
+    - `volume_bin`: equal-sized groups by tumour volume (tertiles by default: small / medium /
+      large).
+    - `strata`: volume_bin x institution, the default stratification key of the patient split.
+      Stratifying on volume alone left a whole site out of val or test (e.g. FG with seed 42).
+      Sites with fewer than `min_site_scans` scans (EZ has 1) join the largest site, because
+      every stratum needs at least 2 members.
+    """
+    scans = index.groupby("scan_id").agg(
+        patient_id=("patient_id", "first"),
+        n_slices=("slice_idx", "size"),
+        n_tumor_slices=("has_tumor", "sum"),
+        tumor_volume=("tumor_area", "sum"),
+    )
+    scans["n_tumor_slices"] = scans.n_tumor_slices.astype(int)
+    scans["tumor_volume"] = scans.tumor_volume.astype(int)
+    scans["institution"] = scans.patient_id.str.split("_").str[1]
+    labels = (
+        ["small", "medium", "large"]
+        if n_volume_bins == 3
+        else [f"q{i + 1}" for i in range(n_volume_bins)]
+    )
+    # Rank first so that ties never produce duplicate bin edges.
+    ranks = scans.tumor_volume.rank(method="first")
+    scans["volume_bin"] = pd.qcut(ranks, q=n_volume_bins, labels=labels)
+    site_counts = scans.institution.value_counts()
+    site = scans.institution.where(
+        scans.institution.map(site_counts) >= min_site_scans, site_counts.idxmax()
+    )
+    scans["strata"] = scans.volume_bin.astype(str) + "_" + site
+    return scans.reset_index()

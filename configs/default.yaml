@@ -8,15 +8,32 @@ device: auto              # auto | cpu | cuda | mps
 
 paths:
   data_dir: data/raw/kaggle_3m
-  split_file: data/splits.csv   # patient-level split, saved once and reused by every run
+  split_file: data/splits.csv                     # patient-level split: created once, committed, reused
+  scan_stats_file: data/processed/scan_stats.csv  # per-scan normalisation statistics (cache)
   output_dir: outputs
 
 data:
   image_size: 256
   val_fraction: 0.15      # fractions of *patients*, not slices
   test_fraction: 0.15
-  max_patients: null      # limit for quick debugging; null = all patients
-  num_workers: 2
+  stratify: strata        # strata (volume bin x institution) | volume_bin | none
+  max_patients: null      # keep about this many patients for quick debugging; null = all
+  num_workers: 0          # 0 locally (macOS hangs at exit with workers, see loaders.py); kaggle.yaml uses 4
+  head_threshold: 10      # intensity separating the head from background noise (EDA)
+  clip: 5.0               # per-scan z-scores are clipped to [-clip, clip]
+  sampler: none           # none | tumour_weighted | patient_balanced
+  tumour_fraction: 0.5    # share of tumour slices drawn per epoch with sampler=tumour_weighted
+  augment:                # training only; EDA: horizontal flips are safe, vertical flips are not
+    hflip_p: 0.5
+    affine_p: 0.7
+    rotate_limit: 15      # degrees
+    shift_limit: 0.05     # fraction of the image size
+    scale_limit: 0.1      # scale factor in [1 - limit, 1 + limit]
+    brightness_contrast_p: 0.5
+    brightness_limit: 0.2
+    contrast_limit: 0.2
+    gamma_p: 0.3
+    gamma_limit: [80, 120]
 
 model:
   name: unet

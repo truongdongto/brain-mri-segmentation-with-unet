@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 import tifffile
 
-from brainseg.data.index import build_slice_index, patient_id_from_scan, read_image
+from brainseg.data.index import build_slice_index, patient_id_from_scan, read_image, scan_summary
 
 SCAN = "TCGA_CS_4941_19960909"
 SCAN_NO_MASK = "TCGA_HT_A61A_20000127"
@@ -61,6 +61,24 @@ def test_missing_mask_is_reported(data_dir):
     assert row.mask_path is None
     assert pd.isna(row.tumor_area)
     assert not row.has_tumor
+
+
+def test_scan_summary(lgg_index):
+    scans = scan_summary(lgg_index)
+    assert len(scans) == 12
+    assert (scans.n_slices == 8).all() and (scans.n_tumor_slices == 4).all()
+    assert set(scans.institution) == {"CS", "DU", "FG", "HT"}
+    assert scans.volume_bin.value_counts().tolist() == [4, 4, 4]
+    small = scans.tumor_volume[scans.volume_bin == "small"].max()
+    assert small <= scans.tumor_volume[scans.volume_bin == "large"].min()
+
+
+def test_scan_summary_strata_merge_small_sites(lgg_index):
+    per_site = scan_summary(lgg_index, min_site_scans=1)  # every site big enough
+    expected = per_site.volume_bin.astype(str) + "_" + per_site.institution
+    assert per_site.strata.equals(expected)
+    merged = scan_summary(lgg_index)  # 3 scans per site < 5: all join one site
+    assert merged.strata.nunique() == 3
 
 
 def test_read_image_keeps_stored_values(data_dir):

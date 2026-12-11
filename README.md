@@ -45,6 +45,7 @@ make install        # create .venv, install package + dev tools, git hooks
 make data           # download the dataset (needs a Kaggle API token)
 make test           # run unit tests
 make check-config CONFIG=configs/debug.yaml
+make check-data     # build split, datasets and loaders; print the split and one batch
 ```
 
 Run `make` to list all commands. Notebooks import the package directly
@@ -98,11 +99,33 @@ Full analysis: [notebooks/01_eda.ipynb](notebooks/01_eda.ipynb).
 
 ![Where tumours appear: frequency per pixel over all tumour slices](reports/figures/eda_tumour_heatmap.png)
 
+## Data pipeline
+
+Patient-level split (seed 42), stratified by tumour-volume tertile × institution, saved in
+[data/splits.csv](data/splits.csv) and reused by every run:
+
+| Split | Patients | Slices | Tumour slices | Median tumour volume (px) |
+|---|---:|---:|---:|---:|
+| train | 76 | 2,729 | 35.8% | 19.0k |
+| val | 17 | 594 | 32.2% | 18.9k |
+| test | 17 | 606 | 34.0% | 17.2k |
+
+- Every large institution (DU, HT, CS, FG) is in every split; stratifying on tumour volume
+  alone left FG out of the validation set.
+- Each scan is z-scored with its own statistics inside the head region, so nothing leaks
+  between splits; this removes the 4.5× brightness differences between scans.
+- Training augmentation: horizontal flip, small rotation/shift/scale, brightness, contrast and
+  gamma. No vertical flip.
+- Checks: `make check-data` and
+  [notebooks/02_data_pipeline_check.ipynb](notebooks/02_data_pipeline_check.ipynb).
+
+![Augmented training slices: masks stay on the lesion](reports/figures/pipeline_augmentations.png)
+
 ## Roadmap
 
 - [x] Phase 1: repository setup (structure, config system, reproducibility, tests, linting)
 - [x] Phase 2: exploratory data analysis
-- [ ] Phase 3: data pipeline (patient-level split, augmentation)
+- [x] Phase 3: data pipeline (patient-level split, augmentation)
 - [ ] Phase 4: baseline U-Net implemented from scratch
 - [ ] Phase 5: experiments (loss functions, pretrained encoders, architectures)
 - [ ] Phase 6: evaluation and error analysis

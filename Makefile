@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help install data lint format test check-config train notebook
+.PHONY: help install data lint format test check-config check-data train notebook
 
 CONFIG ?= configs/default.yaml
 
@@ -26,6 +26,9 @@ test:  ## Run unit tests
 
 check-config:  ## Print the resolved config without training (CONFIG=...)
 	uv run python -m brainseg.train --config $(CONFIG) --dry-run
+
+check-data:  ## Build split, datasets and loaders; print a summary and one batch (CONFIG=...)
+	uv run python -m brainseg.train --config $(CONFIG) --check-data
 
 train:  ## Train with a config (CONFIG=configs/debug.yaml)
 	uv run python -m brainseg.train --config $(CONFIG)
