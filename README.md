@@ -94,13 +94,13 @@ Full analysis: [notebooks/01_eda.ipynb](notebooks/01_eda.ipynb).
 
 - **Strong class imbalance:** 65% of slices contain no tumour, and tumour is 1% of all pixels.
 - **Tumour size varies 45× between patients.** On 23% of tumour slices the tumour covers less
-  than 1% of the image, mostly at the top or bottom edge of a lesion.
+than 1% of the image, mostly at the top or bottom edge of a lesion.
 - **FLAIR carries the signal:** on its own it separates tumour from other head pixels with
-  AUC 0.82, while pre- and post-contrast are at chance. 10 scans lack one or both of them.
+AUC 0.82, while pre- and post-contrast are at chance. 10 scans lack one or both of them.
 - **Intensities are not standardised:** FLAIR brightness differs 4.5× between scans, so images
-  are normalised per scan.
+are normalised per scan.
 - **Tumours are evenly split between hemispheres** in centred heads, so horizontal flips are a
-  safe augmentation and vertical flips are not.
+safe augmentation and vertical flips are not.
 
 ![FLAIR separates tumour from other head pixels; pre- and post-contrast do not](reports/figures/eda_tumour_vs_head_intensity.png)
 
@@ -118,13 +118,13 @@ Patient-level split (seed 42), stratified by tumour-volume tertile × institutio
 | test | 17 | 606 | 34.0% | 17.2k |
 
 - Every large institution (DU, HT, CS, FG) is in every split; stratifying on tumour volume
-  alone left FG out of the validation set.
+alone left FG out of the validation set.
 - Each scan is z-scored with its own statistics inside the head region, so nothing leaks
-  between splits; this removes the 4.5× brightness differences between scans.
+between splits; this removes the 4.5× brightness differences between scans.
 - Training augmentation: horizontal flip, small rotation/shift/scale, brightness, contrast and
-  gamma. No vertical flip.
+gamma. No vertical flip.
 - Checks: `make check-data` and
-  [notebooks/02_data_pipeline_check.ipynb](notebooks/02_data_pipeline_check.ipynb).
+[notebooks/02_data_pipeline_check.ipynb](notebooks/02_data_pipeline_check.ipynb).
 
 ![Augmented training slices: masks stay on the lesion](reports/figures/pipeline_augmentations.png)
 
@@ -133,7 +133,7 @@ Patient-level split (seed 42), stratified by tumour-volume tertile × institutio
 - [x] Phase 1: repository setup (structure, config system, reproducibility, tests, linting)
 - [x] Phase 2: exploratory data analysis
 - [x] Phase 3: data pipeline (patient-level split, augmentation)
-- [ ] Phase 4: baseline U-Net implemented from scratch
+- [x] Phase 4: baseline U-Net implemented from scratch
 - [ ] Phase 5: experiments (loss functions, pretrained encoders, architectures)
 - [ ] Phase 6: evaluation and error analysis
 - [ ] Phase 7: tumour volume and shape features vs. genomic subtypes
@@ -142,10 +142,33 @@ Patient-level split (seed 42), stratified by tumour-volume tertile × institutio
 
 ## Results
 
-**Baseline U-Net** (from scratch, 7.8M parameters, BCE + soft Dice, AdamW, early stopping on
-validation 3D Dice): validation results go here after the Kaggle run, analysed in
-[notebooks/03_baseline_training.ipynb](notebooks/03_baseline_training.ipynb). Test-set results
-come in Phase 6, once all choices have been made on validation.
+Validation set (17 patients, 594 slices), threshold 0.5. Test-set results come in Phase 6, once
+all choices have been made on validation.
+
+| Model | Params | 3D Dice | 3D IoU | Dice, tumour slices | False alarms, empty slices | Time / epoch |
+|---|---:|---:|---:|---:|---:|---:|
+| U-Net from scratch, BCE + soft Dice (baseline) | 7.8M | **0.760** | 0.644 | 0.700 | 5.5% | 31 s |
+
+- **3D Dice** is computed per patient over the whole scan, then averaged over patients.
+  False alarms are the share of tumour-free slices with any predicted tumour pixel.
+  Time is the median epoch time on a Kaggle GPU.
+- **Baseline setup:** AdamW (lr 1e-3, halved when validation 3D Dice stalls), batch size 16,
+  50 epochs. The best epoch was 45. Buda et al. (2019) report a mean Dice of 82% with their own
+  split and evaluation, so that comparison is only indicative.
+- **Most patients are segmented well:** median 3D Dice is 0.84, and 10 of 17 patients reach 0.8.
+  The mean is pulled down by three patients at 0.28–0.50.
+- **The main error is under-segmentation:** pixel precision is 0.86 but recall only 0.75. On the
+  worst patients the model marks the bright core of the lesion and misses its fainter parts.
+- **Small tumours are hard, as the EDA predicted:** mean Dice is 0.40 when the tumour covers
+  less than 0.5% of the image and 0.80 above 3%. 19 of 191 tumour slices get no prediction.
+- **False alarms are mostly small** (median 89 px), which points to removing small connected
+  components in post-processing (Phase 6).
+
+Full analysis: [notebooks/03_baseline_training.ipynb](notebooks/03_baseline_training.ipynb).
+
+![Baseline learning curves: loss, validation Dice and false alarms per epoch](reports/figures/baseline_learning_curves.png)
+
+![Worst and best validation patients; green: ground truth, red: prediction](reports/figures/baseline_best_worst.png)
 
 ## Limitations
 
