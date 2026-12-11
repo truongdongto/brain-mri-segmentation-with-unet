@@ -1,0 +1,10 @@
+# Hypothesis: with 76 training patients, an encoder pretrained on ImageNet gives better features
+# than one learned from scratch, so Dice rises, most on hard (faint, heterogeneous) lesions.
+# U-Net with a ResNet34 encoder from segmentation_models_pytorch (24.4M parameters, vs 7.8M);
+# everything else, the learning rate included, stays as in the baseline.
+base: ../default.yaml
+experiment_name: pretrained-r34
+model:
+  name: smp_unet
+  encoder: resnet34
+  encoder_weights: imagenet

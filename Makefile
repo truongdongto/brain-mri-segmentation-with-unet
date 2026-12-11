@@ -7,8 +7,8 @@ STEPS ?= 200
 help:  ## Show available commands
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  \033[36m%-13s\033[0m %s\n", $$1, $$2}'
 
-install:  ## Create .venv, install the package with dev tools, set up git hooks
-	uv sync --extra dev
+install:  ## Create .venv, install the package with dev tools and Phase 5 extras, git hooks
+	uv sync --extra dev --extra experiments
 	uv run pre-commit install
 
 data:  ## Download the dataset from Kaggle into data/raw (needs a Kaggle API token)

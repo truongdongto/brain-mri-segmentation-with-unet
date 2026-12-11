@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 from brainseg.train import main
 
@@ -62,3 +63,22 @@ def test_overfit_batch_mode(lgg_dir, tmp_path):
     args = ["--config", config, "--overfit-batch", "5", *_synthetic(lgg_dir, tmp_path)]
     history = main([*args, *TINY_MODEL])
     assert [row["step"] for row in history] == [1, 2, 3, 4, 5]
+
+
+def test_phase5_model_and_input_train_end_to_end(lgg_dir, tmp_path):
+    pytest.importorskip("segmentation_models_pytorch")
+    summary = main(
+        [
+            "--config",
+            str(CONFIGS / "experiments/pretrained-r34.yaml"),
+            *_synthetic(lgg_dir, tmp_path),
+            "model.encoder=resnet18",
+            "model.encoder_weights=null",  # no download in tests
+            "data.input_mode=flair_25d",
+            "train.epochs=1",
+            "train.batch_size=4",
+            "device=cpu",
+        ]
+    )
+    assert summary["epochs_run"] == 1
+    assert 0.0 <= summary["best_val"]["dice_3d"] <= 1.0

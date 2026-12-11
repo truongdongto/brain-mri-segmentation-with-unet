@@ -50,6 +50,7 @@ def build_data(cfg: DictConfig) -> DataBundle:
             scan_stats,
             transform=build_transforms(cfg, train=name == "train"),
             clip=cfg.data.clip,
+            input_mode=cfg.data.input_mode,
         )
         for name in SPLITS
     }

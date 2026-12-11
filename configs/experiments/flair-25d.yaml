@@ -1,0 +1,8 @@
+# Hypothesis: FLAIR carries the signal (EDA: AUC 0.82; pre- and post-contrast at chance), and
+# small tumours sit at the top or bottom edge of a lesion. Feeding the FLAIR of the slices
+# below, at and above (2.5D) instead of three sequences of one slice gives that context, so
+# fewer small tumour slices are missed. The model stays the from-scratch U-Net.
+base: ../default.yaml
+experiment_name: flair-25d
+data:
+  input_mode: flair_25d

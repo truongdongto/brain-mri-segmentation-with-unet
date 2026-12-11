@@ -33,3 +33,21 @@ def test_gradients_reach_the_first_layer():
 def test_unknown_model_is_rejected(make_cfg):
     with pytest.raises(ValueError, match="Unknown model"):
         build_model(make_cfg("model.name=resnet"))
+
+
+def test_smp_unet_builds_with_prior_and_keeps_the_input_size(make_cfg):
+    pytest.importorskip("segmentation_models_pytorch")
+    cfg = make_cfg("model.name=smp_unet", "model.encoder=resnet18", "model.encoder_weights=null")
+    model = build_model(cfg).eval()
+    assert torch.sigmoid(model.segmentation_head[0].bias).item() == pytest.approx(0.01)
+    with torch.no_grad():
+        assert model(torch.randn(2, 3, 64, 64)).shape == (2, 1, 64, 64)
+
+
+def test_smp_unetplusplus_builds(make_cfg):
+    pytest.importorskip("segmentation_models_pytorch")
+    cfg = make_cfg(
+        "model.name=smp_unetplusplus", "model.encoder=resnet18", "model.encoder_weights=null"
+    )
+    with torch.no_grad():
+        assert build_model(cfg).eval()(torch.randn(1, 3, 64, 64)).shape == (1, 1, 64, 64)

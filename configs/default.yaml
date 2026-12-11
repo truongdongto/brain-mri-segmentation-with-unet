@@ -21,6 +21,7 @@ data:
   num_workers: 0          # 0 locally (macOS hangs at exit with workers, see loaders.py); kaggle.yaml uses 4
   head_threshold: 10      # intensity separating the head from background noise (EDA)
   clip: 5.0               # per-scan z-scores are clipped to [-clip, clip]
+  input_mode: 2d          # 2d: pre-contrast, FLAIR, post-contrast of one slice | flair_25d: FLAIR of slices z-1, z, z+1
   sampler: none           # none | tumour_weighted | patient_balanced
   tumour_fraction: 0.5    # share of tumour slices drawn per epoch with sampler=tumour_weighted
   augment:                # training only; EDA: horizontal flips are safe, vertical flips are not
@@ -36,11 +37,13 @@ data:
     gamma_limit: [80, 120]
 
 model:
-  name: unet
-  in_channels: 3          # pre-contrast, FLAIR, post-contrast
+  name: unet              # unet (from scratch) | smp_unet | smp_unetplusplus (pretrained encoder)
+  in_channels: 3          # pre-contrast, FLAIR, post-contrast (or 3 FLAIR slices with flair_25d)
   out_channels: 1         # binary mask (logits)
-  base_channels: 32       # channels of the first level; doubles at each of the `depth` levels
-  depth: 4                # 4 poolings: 256 -> 16 px at the bottleneck
+  base_channels: 32       # unet: channels of the first level; doubles at each of the `depth` levels
+  depth: 4                # unet: 4 poolings: 256 -> 16 px at the bottleneck
+  encoder: resnet34       # smp models: any segmentation_models_pytorch encoder name
+  encoder_weights: imagenet   # smp models: imagenet (downloaded on first use) | null (random)
   output_prior: 0.01      # initial tumour probability (EDA: 1% of pixels are tumour)
 
 train:

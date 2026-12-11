@@ -5,9 +5,9 @@ import numpy as np
 import pytest
 import torch
 
-from brainseg.data.dataset import BrainMRIDataset
+from brainseg.data.dataset import FLAIR, BrainMRIDataset, neighbour_paths
 from brainseg.data.index import read_image
-from brainseg.data.preprocessing import compute_scan_stats, head_region
+from brainseg.data.preprocessing import compute_scan_stats, get_scan_stats, head_region
 
 
 @pytest.fixture(scope="module")
@@ -66,3 +66,33 @@ def test_transform_is_applied_to_image_and_mask(lgg_index, stats, patients):
     i = int(np.flatnonzero(plain.slices.has_tumor.to_numpy(bool))[0])
     torch.testing.assert_close(flipped[i]["image"], plain[i]["image"].flip(-1))
     torch.testing.assert_close(flipped[i]["mask"], plain[i]["mask"].flip(-1))
+
+
+def test_flair_25d_stacks_the_neighbouring_flair_slices(lgg_index, stats, patients):
+    ds = BrainMRIDataset(lgg_index, patients[:1], stats, clip=None, input_mode="flair_25d")
+    order = ds.slices.sort_values("slice_idx")
+    mean, std = get_scan_stats(stats, order.scan_id.iloc[0])
+    flair = {
+        row.slice_idx: (read_image(row.image_path)[..., FLAIR] - mean[FLAIR]) / std[FLAIR]
+        for row in order.itertuples()
+    }
+    first, last = order.slice_idx.min(), order.slice_idx.max()
+    for i, idx in zip(order.index, order.slice_idx, strict=True):
+        image = ds[i]["image"].numpy()
+        expected = [flair[max(idx - 1, first)], flair[idx], flair[min(idx + 1, last)]]
+        np.testing.assert_allclose(image, np.stack(expected), rtol=1e-5, atol=1e-4)
+
+
+def test_flair_25d_uses_the_slice_itself_across_a_gap(lgg_index, stats, patients):
+    scan = lgg_index[lgg_index.patient_id == patients[0]]
+    gapped = lgg_index.drop(scan.index[scan.slice_idx == 4])  # slices 3 and 5 lose a neighbour
+    neighbours = neighbour_paths(gapped[gapped.patient_id == patients[0]])
+    by_idx = gapped[gapped.patient_id == patients[0]].set_index("slice_idx").image_path
+    rows = neighbours.join(gapped.slice_idx).set_index("slice_idx")
+    assert rows.above[3] == by_idx[3] and rows.below[5] == by_idx[5]
+    assert rows.below[3] == by_idx[2] and rows.above[5] == by_idx[6]
+
+
+def test_unknown_input_mode_is_rejected(lgg_index, stats, patients):
+    with pytest.raises(ValueError, match="Unknown input mode"):
+        BrainMRIDataset(lgg_index, patients, stats, input_mode="3d")
