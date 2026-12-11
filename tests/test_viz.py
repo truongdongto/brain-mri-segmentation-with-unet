@@ -1,7 +1,18 @@
 import matplotlib.pyplot as plt
 import numpy as np
 
-from brainseg.viz import overlay_mask, show_sample
+from brainseg.viz import overlay_mask, overlay_prediction, show_sample
+
+
+def test_overlay_prediction_outlines_truth_and_prediction():
+    fig, ax = plt.subplots()
+    mask = np.zeros((16, 16))
+    mask[4:8, 4:8] = 1
+    pred = np.zeros((16, 16))
+    pred[5:10, 5:10] = 1
+    overlay_prediction(np.zeros((16, 16, 3)), mask, pred, ax=ax)
+    assert len(ax.collections) == 2  # one outline each
+    plt.close(fig)
 
 
 def test_show_sample_has_four_panels():

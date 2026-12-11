@@ -1,8 +1,25 @@
 from pathlib import Path
 
+import pandas as pd
+
 from brainseg.train import main
 
 CONFIGS = Path(__file__).resolve().parents[1] / "configs"
+TINY_MODEL = ["model.base_channels=4", "model.depth=2", "train.batch_size=4", "device=cpu"]
+
+
+def _synthetic(lgg_dir: Path, tmp_path: Path) -> list[str]:
+    """Overrides pointing the default config at the synthetic data and temporary files."""
+    return [
+        f"paths.data_dir={lgg_dir}",
+        f"paths.split_file={tmp_path / 'splits.csv'}",
+        f"paths.scan_stats_file={tmp_path / 'scan_stats.csv'}",
+        f"paths.output_dir={tmp_path / 'outputs'}",
+        "data.num_workers=0",
+        "data.stratify=none",
+        "data.val_fraction=0.25",
+        "data.test_fraction=0.25",
+    ]
 
 
 def test_dry_run_resolves_config_without_creating_outputs(tmp_path):
@@ -18,20 +35,30 @@ def test_dry_run_resolves_config_without_creating_outputs(tmp_path):
 
 
 def test_check_data_builds_the_pipeline(lgg_dir, tmp_path):
-    main(
-        [
-            "--config",
-            str(CONFIGS / "default.yaml"),
-            "--check-data",
-            f"paths.data_dir={lgg_dir}",
-            f"paths.split_file={tmp_path / 'splits.csv'}",
-            f"paths.scan_stats_file={tmp_path / 'scan_stats.csv'}",
-            "data.num_workers=0",
-            "data.stratify=none",
-            "data.val_fraction=0.25",
-            "data.test_fraction=0.25",
-            "train.batch_size=4",
-        ]
-    )
+    config = str(CONFIGS / "default.yaml")
+    main(["--config", config, "--check-data", *_synthetic(lgg_dir, tmp_path), "train.batch_size=4"])
     assert (tmp_path / "splits.csv").exists()
     assert (tmp_path / "scan_stats.csv").exists()
+
+
+def test_training_writes_a_complete_run_that_can_be_resumed(lgg_dir, tmp_path):
+    config = str(CONFIGS / "default.yaml")
+    summary = main(
+        ["--config", config, *_synthetic(lgg_dir, tmp_path), *TINY_MODEL, "train.epochs=2"]
+    )
+    run_dir = Path(summary["run_dir"])
+    for name in ("config.yaml", "history.csv", "best.pt", "last.pt", "summary.json"):
+        assert (run_dir / name).exists(), name
+    assert summary["epochs_run"] == 2
+    assert 0.0 <= summary["best_val"]["dice_3d"] <= 1.0
+
+    resumed = main(["--resume", str(run_dir), "train.epochs=3"])
+    assert pd.read_csv(run_dir / "history.csv").epoch.tolist() == [1, 2, 3]
+    assert resumed["epochs_run"] == 3
+
+
+def test_overfit_batch_mode(lgg_dir, tmp_path):
+    config = str(CONFIGS / "default.yaml")
+    args = ["--config", config, "--overfit-batch", "5", *_synthetic(lgg_dir, tmp_path)]
+    history = main([*args, *TINY_MODEL])
+    assert [row["step"] for row in history] == [1, 2, 3, 4, 5]

@@ -39,7 +39,9 @@ model:
   name: unet
   in_channels: 3          # pre-contrast, FLAIR, post-contrast
   out_channels: 1         # binary mask (logits)
-  base_channels: 32
+  base_channels: 32       # channels of the first level; doubles at each of the `depth` levels
+  depth: 4                # 4 poolings: 256 -> 16 px at the bottleneck
+  output_prior: 0.01      # initial tumour probability (EDA: 1% of pixels are tumour)
 
 train:
   epochs: 50
@@ -47,8 +49,19 @@ train:
   lr: 1.0e-3
   weight_decay: 1.0e-5
   loss: bce_dice          # bce | dice | bce_dice | focal_tversky
-  threshold: 0.5          # tune on the validation set (Phase 6), never on test
-  early_stopping_patience: 10
+  bce_weight: 1.0         # bce_dice = bce_weight * BCE + dice_weight * soft Dice
+  dice_weight: 1.0
+  focal_tversky:          # loss=focal_tversky: alpha weighs missed tumour, beta false alarms
+    alpha: 0.7
+    beta: 0.3
+    gamma: 0.75
+  threshold: 0.5          # tune on the validation set (Phase 4 notebook), never on test
+  early_stopping_patience: 10   # epochs without a better validation 3D Dice
+  scheduler_patience: 4   # halve the learning rate after this many epochs without improvement
+  scheduler_factor: 0.5
+  min_lr: 1.0e-6
+  amp: true               # mixed precision; only used on CUDA
+  grad_clip: 1.0          # max gradient norm; null disables clipping
   deterministic: false    # true = bit-reproducible cuDNN, but slower
 
 logging:

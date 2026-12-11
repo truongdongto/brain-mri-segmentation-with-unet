@@ -35,6 +35,27 @@ def overlay_mask(
     return ax
 
 
+def overlay_prediction(
+    image: np.ndarray,
+    mask: np.ndarray,
+    pred: np.ndarray,
+    ax: Axes | None = None,
+    channel: int = FLAIR,
+    title: str | None = None,
+) -> Axes:
+    """One channel in grey with the ground truth outlined in green and the prediction in red."""
+    ax = ax or plt.gca()
+    ax.imshow(image[..., channel], cmap="gray")
+    for outline, color in ((mask, "lime"), (pred, "red")):
+        outline = np.asarray(outline) > 0
+        if outline.any():
+            ax.contour(outline, levels=[0.5], colors=[color], linewidths=1)
+    ax.set_axis_off()
+    if title:
+        ax.set_title(title)
+    return ax
+
+
 def show_sample(image: np.ndarray, mask: np.ndarray, title: str | None = None) -> Figure:
     """Four panels: the three MRI channels, then FLAIR with the mask overlaid."""
     fig, axes = plt.subplots(1, 4, figsize=(12, 3.2))

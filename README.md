@@ -21,17 +21,19 @@ lower-grade glioma collection, obtained from The Cancer Imaging Archive (TCIA).
 ```
 ├── configs/            YAML configs: default.yaml + experiment configs that override it
 ├── data/               raw/ and processed/ are git-ignored; splits.csv is committed
-├── notebooks/          01_eda.ipynb, then error analysis and shape analysis
+├── notebooks/          01 EDA, 02 data pipeline check, 03 baseline analysis, kaggle_train
 ├── reports/figures/    figures used in the README and write-up
 ├── scripts/            download_data.sh
 ├── src/brainseg/
-│   ├── data/           index.py (slice table), dataset.py, split.py, transforms.py
+│   ├── data/           slice index, patient split, normalisation, augmentation, Dataset, loaders
 │   ├── models/         unet.py (from scratch)
+│   ├── losses.py       BCE + soft Dice (baseline), Dice, Focal Tversky
+│   ├── metrics.py      per-patient 3D Dice, tumour-slice Dice, empty-slice false alarms
+│   ├── engine.py       train/eval loops, AMP, early stopping, checkpoints
+│   ├── train.py        CLI: train, resume, overfit check, data check
 │   ├── config.py       config loading with inheritance and CLI overrides
 │   ├── utils.py        seeding, device selection, run directories
-│   ├── viz.py          MRI + mask plotting helpers
-│   ├── losses.py, metrics.py
-│   └── train.py, evaluate.py, predict.py
+│   └── viz.py          MRI + mask plotting helpers
 ├── app/                Gradio demo
 └── tests/
 ```
@@ -65,15 +67,20 @@ Each run writes its resolved config to `outputs/<timestamp>_<experiment_name>/`.
 
 ### Training on a GPU (Kaggle / Colab)
 
+Import [notebooks/kaggle_train.ipynb](notebooks/kaggle_train.ipynb) into Kaggle, attach the
+dataset and a GPU, and run it: it clones the repository, checks the data, runs the overfit
+sanity check, trains, and zips the run for download. The same commands work anywhere:
+
 ```bash
-git clone https://github.com/<your-username>/brain-mri-segmentation.git
-cd brain-mri-segmentation
-pip install -e .
-python -m brainseg.train --config configs/kaggle.yaml
+python -m brainseg.train --config configs/kaggle.yaml --check-data       # data pipeline
+python -m brainseg.train --config configs/kaggle.yaml --overfit-batch 200  # Dice should near 1
+python -m brainseg.train --config configs/kaggle.yaml                    # train
+python -m brainseg.train --resume outputs/<run>                          # continue a run
 ```
 
-On Colab, point to wherever the data was unzipped:
-`python -m brainseg.train paths.data_dir=/content/data/kaggle_3m`.
+Each run folder holds `config.yaml`, `history.csv`, `best.pt` (best validation 3D Dice),
+`last.pt` (for resuming) and `summary.json`. On Colab, point to wherever the data was
+unzipped: `paths.data_dir=/content/data/kaggle_3m`.
 
 ### Developing on an Intel Mac
 
@@ -135,7 +142,10 @@ Patient-level split (seed 42), stratified by tumour-volume tertile × institutio
 
 ## Results
 
-Coming in Phase 6.
+**Baseline U-Net** (from scratch, 7.8M parameters, BCE + soft Dice, AdamW, early stopping on
+validation 3D Dice): validation results go here after the Kaggle run, analysed in
+[notebooks/03_baseline_training.ipynb](notebooks/03_baseline_training.ipynb). Test-set results
+come in Phase 6, once all choices have been made on validation.
 
 ## Limitations
 
