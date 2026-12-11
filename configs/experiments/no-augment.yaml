@@ -1,0 +1,9 @@
+# Ablation: how much does augmentation help? The baseline with every transform switched off.
+base: ../default.yaml
+experiment_name: no-augment
+data:
+  augment:
+    hflip_p: 0.0
+    affine_p: 0.0
+    brightness_contrast_p: 0.0
+    gamma_p: 0.0

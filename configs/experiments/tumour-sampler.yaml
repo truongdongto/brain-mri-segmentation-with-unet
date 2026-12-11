@@ -1,0 +1,7 @@
+# Hypothesis: 19 of 191 validation tumour slices get no prediction, mostly small tumours at
+# the edge of a lesion. Drawing tumour slices half of the time (36% of training slices
+# otherwise) shows them more often; it may also raise false alarms on empty slices.
+base: ../default.yaml
+experiment_name: tumour-sampler
+data:
+  sampler: tumour_weighted   # tumour_fraction from default.yaml

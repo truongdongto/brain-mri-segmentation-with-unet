@@ -1,0 +1,4 @@
+# Phase 4 baseline: U-Net from scratch, BCE + soft Dice. Every experiment is compared with it,
+# so it is re-run with the same seeds as the others.
+base: ../default.yaml
+experiment_name: baseline

@@ -19,9 +19,9 @@ lower-grade glioma collection, obtained from The Cancer Imaging Archive (TCIA).
 ## Project structure
 
 ```
-├── configs/            YAML configs: default.yaml + experiment configs that override it
+├── configs/            default.yaml, debug/kaggle overrides, experiments/ (one change each)
 ├── data/               raw/ and processed/ are git-ignored; splits.csv is committed
-├── notebooks/          01 EDA, 02 data pipeline check, 03 baseline analysis, kaggle_train
+├── notebooks/          01 EDA, 02 pipeline check, 03 baseline analysis, Kaggle runners
 ├── reports/figures/    figures used in the README and write-up
 ├── scripts/            download_data.sh
 ├── src/brainseg/
@@ -81,6 +81,15 @@ python -m brainseg.train --resume outputs/<run>                          # conti
 Each run folder holds `config.yaml`, `history.csv`, `best.pt` (best validation 3D Dice),
 `last.pt` (for resuming) and `summary.json`. On Colab, point to wherever the data was
 unzipped: `paths.data_dir=/content/data/kaggle_3m`.
+
+**Experiments (Phase 5).** Each file in [configs/experiments/](configs/experiments/) changes one
+thing in the baseline. [notebooks/kaggle_experiments.ipynb](notebooks/kaggle_experiments.ipynb)
+trains every experiment × seed in one Kaggle session. It skips finished runs, stops before the
+12-hour limit, and zips the results. A single run works the same way from the command line:
+
+```bash
+python -m brainseg.train --config configs/experiments/focal-tversky.yaml seed=43
+```
 
 ### Developing on an Intel Mac
 

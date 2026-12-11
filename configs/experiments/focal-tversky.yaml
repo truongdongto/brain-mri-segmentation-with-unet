@@ -1,0 +1,7 @@
+# Hypothesis: the baseline under-segments (pixel recall 0.75, precision 0.86 on validation).
+# Focal Tversky with alpha 0.7 > beta 0.3 penalises missed tumour pixels more than false
+# alarms, so recall and 3D Dice should rise.
+base: ../default.yaml
+experiment_name: focal-tversky
+train:
+  loss: focal_tversky   # alpha, beta, gamma from default.yaml
