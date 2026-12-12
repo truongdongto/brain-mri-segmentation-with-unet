@@ -84,7 +84,7 @@ and per slice (`val_patients.csv`, `val_slices.csv`) for error analysis. On Cola
 unzipped: `paths.data_dir=/content/data/kaggle_3m`.
 
 **Experiments (Phase 5).** Each file in [configs/experiments/](configs/experiments/) changes one
-thing in the baseline. [notebooks/kaggle_experiments.ipynb](notebooks/kaggle_experiments.ipynb)
+thing in the baseline (rounds 1 and 2), or combines the changes that passed (`final-*`). [notebooks/kaggle_experiments.ipynb](notebooks/kaggle_experiments.ipynb)
 trains every experiment × seed in one Kaggle session. It skips finished runs, stops before the
 12-hour limit, and zips the results. A single run works the same way from the command line:
 
@@ -144,7 +144,7 @@ gamma. No vertical flip.
 - [x] Phase 2: exploratory data analysis
 - [x] Phase 3: data pipeline (patient-level split, augmentation)
 - [x] Phase 4: baseline U-Net implemented from scratch
-- [ ] Phase 5: experiments (loss functions, pretrained encoders, architectures)
+- [x] Phase 5: experiments (loss, sampling, pretrained encoder, 2.5D input, combinations)
 - [ ] Phase 6: evaluation and error analysis
 - [ ] Phase 7: tumour volume and shape features vs. genomic subtypes
 - [ ] Phase 8: Gradio demo on Hugging Face Spaces
@@ -154,6 +154,11 @@ gamma. No vertical flip.
 
 Validation set (17 patients, 594 slices), threshold 0.5. Test-set results come in Phase 6, once
 all choices have been made on validation.
+
+| Model | Validation 3D Dice (3 seeds) |
+|---|---:|
+| Baseline: U-Net from scratch, BCE + soft Dice | 0.738 ± 0.031 |
+| **Chosen: U-Net with ImageNet ResNet34 encoder, tumour-weighted sampler, Focal Tversky** | **0.851 ± 0.002** |
 
 ### Baseline (Phase 4)
 
@@ -216,9 +221,35 @@ empty slices with any predicted pixel. Recall and both counts are means over the
   confirms the encoder's and the sampler's gains. The final round trains every run for the full
   50 epochs. The Phase 4 single run (0.760) lies inside the baseline's spread over seeds.
 
+![Validation 3D Dice per seed for each experiment](reports/figures/experiments_seeds.png)
+
+### Final round: combinations (Phase 5)
+
+The two changes that passed, combined with the pretrained encoder, plus Focal Tversky on top.
+Every run trains for all 50 epochs (early stopping off), three seeds each. The reference is the
+encoder alone, and the decision rule is the same.
+
+| Configuration | 3D Dice (mean ± std) | Gain [95% CI] | Recall | Precision | Missed tumour slices | False alarms |
+|---|---:|---:|---:|---:|---:|---:|
+| Pretrained encoder alone (reference) | 0.832 ± 0.021 | | 0.85 | 0.88 | 14.3 | 4.5% |
+| + tumour-weighted sampler | 0.848 ± 0.004 | +0.016 [0.002, 0.029] | 0.83 | 0.91 | 11.0 | 4.2% |
+| **+ sampler + Focal Tversky** | **0.851 ± 0.002** | **+0.019 [0.009, 0.031]** | 0.88 | 0.87 | 8.7 | 5.8% |
+
+- **Both combinations beat the encoder alone for most patients** (14 and 15 of 17; both CIs
+  exclude 0) and are far more stable over seeds: the worst seed is 0.844 or 0.850, against 0.811.
+- **Neither passes the first part of the rule:** the gains are 0.8–0.9 times the reference's
+  spread over seeds, not 2. The evidence is weaker than for the changes kept earlier.
+- **Chosen for Phase 6: + sampler + Focal Tversky.** This is a judgement, not a pass of the rule.
+  All three candidates share the same architecture and inference cost. This one is the most
+  stable, misses the fewest tumour slices, and has the best Dice on small tumours (0.63 against
+  0.54). Its cost is a few more false alarms, which post-processing in Phase 6 targets. The test
+  set will report all three seeds, and the encoder alone next to it.
+- **Training for all 50 epochs did not help the encoder alone** (0.832, against 0.836 with early
+  stopping), so early stopping had not been holding it back.
+
 Full analysis: [notebooks/04_experiments.ipynb](notebooks/04_experiments.ipynb).
 
-![Validation 3D Dice per seed for each experiment](reports/figures/experiments_seeds.png)
+![Final round: 3D Dice per seed and mean validation curves](reports/figures/experiments_final.png)
 
 ## Limitations
 
