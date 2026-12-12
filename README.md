@@ -31,7 +31,7 @@ lower-grade glioma collection, obtained from The Cancer Imaging Archive (TCIA).
 ├── reports/figures/    figures used in the README and write-up
 ├── scripts/            download_data.sh
 ├── src/brainseg/
-│   ├── data/           slice index, patient split, normalisation, augmentation, 2D/2.5D Dataset
+│   ├── data/           slice index, patient split, normalisation, augmentation, Dataset, data.csv
 │   ├── models/         unet.py (from scratch); smp U-Net / U-Net++ with pretrained encoders
 │   ├── losses.py       BCE + soft Dice (baseline), Dice, Focal Tversky
 │   ├── metrics.py      per-patient 3D Dice, tumour-slice Dice, empty-slice false alarms
@@ -39,6 +39,8 @@ lower-grade glioma collection, obtained from The Cancer Imaging Archive (TCIA).
 │   ├── train.py        CLI: train, resume, overfit check, data check
 │   ├── postprocess.py  3D connected components per patient: none, largest, min size
 │   ├── evaluate.py     CLI: predict runs on val/test (cached, optional TTA), score, ensemble
+│   ├── features.py     tumour size and shape per patient (volume, solidity, circularity, ...)
+│   ├── stats.py        ICC, Bland-Altman, association tests with effect sizes, FDR
 │   ├── config.py       config loading with inheritance and CLI overrides
 │   ├── utils.py        seeding, device selection, run directories
 │   └── viz.py          MRI + mask plotting helpers

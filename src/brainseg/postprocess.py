@@ -17,6 +17,8 @@ slices form one volume. Three methods, to be chosen on the validation set only:
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 import numpy as np
 import pandas as pd
 from scipy import ndimage as ndi
@@ -57,6 +59,20 @@ def postprocess_volume(
     return keep[labels]
 
 
+def patient_rows(slices: pd.DataFrame) -> Iterator[tuple[str, np.ndarray]]:
+    """Yield (patient_id, row positions in `slices`, sorted by slice_idx) for each patient.
+
+    Stacking `masks[rows]` gives the patient's volume, slices in order. Raises if a patient has
+    the same slice index twice.
+    """
+    slice_idx = slices.slice_idx.to_numpy()
+    for patient, rows in slices.groupby("patient_id", sort=False).indices.items():
+        rows = rows[np.argsort(slice_idx[rows], kind="stable")]
+        if len(np.unique(slice_idx[rows])) != len(rows):
+            raise ValueError(f"Patient {patient} has the same slice index more than once")
+        yield patient, rows
+
+
 def postprocess_slices(
     masks: np.ndarray, slices: pd.DataFrame, method: str = "none", min_size: int = MIN_SIZE
 ) -> np.ndarray:
@@ -77,10 +93,6 @@ def postprocess_slices(
     if method == "none":
         return masks.copy()
     out = np.empty_like(masks)
-    slice_idx = slices.slice_idx.to_numpy()
-    for patient, rows in slices.groupby("patient_id", sort=False).indices.items():
-        rows = rows[np.argsort(slice_idx[rows], kind="stable")]
-        if len(np.unique(slice_idx[rows])) != len(rows):
-            raise ValueError(f"Patient {patient} has the same slice index more than once")
+    for _, rows in patient_rows(slices):
         out[rows] = postprocess_volume(masks[rows], method, min_size)
     return out
