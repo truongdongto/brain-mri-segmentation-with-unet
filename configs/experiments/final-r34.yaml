@@ -1,0 +1,7 @@
+# Final round, reference: the pretrained ResNet34 encoder alone (best single change, notebook 04),
+# re-run under the final protocol. Early stopping cut runs short on noisy validation scores in
+# rounds 1 and 2, so every final run trains for all epochs; the best epoch is still kept.
+base: pretrained-r34.yaml
+experiment_name: final-r34
+train:
+  early_stopping_patience: ${train.epochs}   # patience = epochs: early stopping never triggers

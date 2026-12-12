@@ -76,3 +76,18 @@ def test_run_config_from_older_code_gets_new_keys_from_defaults(tmp_path):
     assert cfg.seed == 7 and cfg.train.epochs == 3  # the run's values and overrides win
     with pytest.raises(ConfigKeyError):
         load_run_config(tmp_path, ["train.learning_rate=1e-3"])
+
+
+def test_final_round_configs_stack_their_changes_and_never_stop_early():
+    final = {p.stem: load_config(p) for p in (CONFIGS / "experiments").glob("final-*.yaml")}
+    assert set(final) == {"final-r34", "final-r34-sampler", "final-r34-sampler-ft"}
+    for cfg in final.values():
+        assert cfg.model.name == "smp_unet" and cfg.model.encoder_weights == "imagenet"
+        assert cfg.train.early_stopping_patience == cfg.train.epochs  # trains every epoch
+    assert final["final-r34"].data.sampler == "none"
+    assert final["final-r34-sampler"].data.sampler == "tumour_weighted"
+    assert final["final-r34-sampler"].train.loss == "bce_dice"
+    assert final["final-r34-sampler-ft"].data.sampler == "tumour_weighted"
+    assert final["final-r34-sampler-ft"].train.loss == "focal_tversky"
+    longer = load_config(CONFIGS / "experiments/final-r34.yaml", ["train.epochs=80"])
+    assert longer.train.early_stopping_patience == 80  # follows an override of the epochs

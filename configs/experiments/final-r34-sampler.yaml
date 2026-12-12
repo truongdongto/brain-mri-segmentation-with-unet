@@ -1,0 +1,7 @@
+# Final round: pretrained encoder + tumour-weighted sampler, the two changes that passed the
+# decision rule. They fix different errors (the encoder removes false alarms, the sampler finds
+# missed and small tumours), so the combination should beat the encoder alone.
+base: final-r34.yaml
+experiment_name: final-r34-sampler
+data:
+  sampler: tumour_weighted

@@ -1,0 +1,7 @@
+# Final round: encoder + sampler + Focal Tversky loss. Focal Tversky raised recall from 0.77 to
+# 0.87 in round 1 but its gain fell just short of the rule; with the encoder's high precision
+# (0.91), trading some precision for recall may pay off.
+base: final-r34-sampler.yaml
+experiment_name: final-r34-sampler-ft
+train:
+  loss: focal_tversky
