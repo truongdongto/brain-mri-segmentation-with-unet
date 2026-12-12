@@ -79,7 +79,8 @@ python -m brainseg.train --resume outputs/<run>                          # conti
 ```
 
 Each run folder holds `config.yaml`, `history.csv`, `best.pt` (best validation 3D Dice),
-`last.pt` (for resuming) and `summary.json`. On Colab, point to wherever the data was
+`last.pt` (for resuming), `summary.json`, and the best epoch's validation results per patient
+and per slice (`val_patients.csv`, `val_slices.csv`) for error analysis. On Colab, point to wherever the data was
 unzipped: `paths.data_dir=/content/data/kaggle_3m`.
 
 **Experiments (Phase 5).** Each file in [configs/experiments/](configs/experiments/) changes one
@@ -181,40 +182,43 @@ Full analysis: [notebooks/03_baseline_training.ipynb](notebooks/03_baseline_trai
 
 ![Worst and best validation patients; green: ground truth, red: prediction](reports/figures/baseline_best_worst.png)
 
-### Experiments, round 1 (Phase 5)
+### Experiments (Phase 5)
 
-Each experiment changes one thing in the baseline and runs with three seeds (42, 43, 44). The
-decision rule was fixed before the runs: keep a change only if its mean gain exceeds twice the
-baseline's standard deviation over seeds **and** the bootstrap 95% CI of the per-patient gain
-excludes 0.
+Each experiment changes one thing in the baseline and runs with three seeds (42, 43, 44), in two
+rounds. The decision rule was fixed before the runs: keep a change only if its mean gain exceeds
+twice the baseline's standard deviation over seeds **and** the bootstrap 95% CI of the
+per-patient gain excludes 0.
 
-| Experiment | 3D Dice (mean ± std) | Gain [95% CI] | Recall | Missed tumour slices | False alarms |
-|---|---:|---:|---:|---:|---:|
-| Baseline | 0.738 ± 0.031 | | 0.77 | 15.0 | 13.8% |
-| Focal Tversky loss (α = 0.7) | 0.797 ± 0.033 | +0.059 [0.020, 0.104] | 0.87 | 12.3 | 11.0% |
-| **Tumour-weighted sampler** | **0.822 ± 0.013** | **+0.084 [0.042, 0.133]** | 0.84 | 9.3 | 9.8% |
-| No augmentation | 0.771 ± 0.024 | +0.033 [0.014, 0.054] | 0.76 | 15.3 | 8.0% |
+| Round | Experiment | 3D Dice (mean ± std) | Gain [95% CI] | Recall | Missed tumour slices | False alarms |
+|---|---|---:|---:|---:|---:|---:|
+| 1 | Baseline | 0.738 ± 0.031 | | 0.77 | 15.0 | 13.8% |
+| 1 | Focal Tversky loss (α = 0.7) | 0.797 ± 0.033 | +0.059 [0.020, 0.104] | 0.87 | 12.3 | 11.0% |
+| 1 | **Tumour-weighted sampler** | **0.822 ± 0.013** | **+0.084 [0.042, 0.133]** | 0.84 | 9.3 | 9.8% |
+| 1 | No augmentation | 0.771 ± 0.024 | +0.033 [0.014, 0.054] | 0.76 | 15.3 | 8.0% |
+| 2 | **Pretrained ResNet34 encoder** | **0.836 ± 0.008** | **+0.098 [0.053, 0.153]** | 0.84 | 14.3 | 3.5% |
+| 2 | 2.5D input (FLAIR of slices z−1, z, z+1) | 0.784 ± 0.015 | +0.046 [−0.002, 0.104] | 0.83 | 11.3 | 8.4% |
 
 Missed tumour slices: out of 191 per run, with no predicted pixel. False alarms: share of the 403
 empty slices with any predicted pixel. Recall and both counts are means over the seeds.
 
-- **Only the tumour-weighted sampler passes the rule.** All three of its seeds beat every baseline
-  seed, and it still leads when all runs are compared over the same first 21 epochs. It misses
+- **Two changes pass the rule, and they fix different errors.** The ImageNet-pretrained encoder
+  is the most precise (precision 0.91, false alarms cut to a quarter) and the most stable over
+  seeds, yet it misses as many tumour slices as the baseline. The tumour-weighted sampler misses
   38% fewer tumour slices, and Dice on small tumours (< 1% of the image) rises from 0.47 to 0.58.
+  The final round combines the two.
 - **Focal Tversky fixes the under-segmentation**, as intended: recall rises from 0.77 to 0.87 at
-  unchanged precision. Its gain (1.9 baseline std) is just short of the threshold, so it moves on
-  to the combination round on top of the sampler.
-- **Both help most on the hardest patients.** The four worst baseline patients (0.28–0.55) gain
-  0.15–0.32 with the sampler.
+  unchanged precision. Its gain is just short of the threshold, so it is tested again on top of
+  the combination.
+- **The 2.5D input does not pass:** it misses fewer slices, but only 11 of 17 patients improve.
+  Switching augmentation off did not hurt, but does not pass the rule either; it stays on.
 - **Lesson on the protocol:** with a patience of 10 epochs, early stopping cut all baseline runs
-  short (21–41 epochs) on noisy validation scores. The final round trains every run for the full
+  short (21–41 epochs) on noisy validation scores. Comparing all runs over their first 21 epochs
+  confirms the encoder's and the sampler's gains. The final round trains every run for the full
   50 epochs. The Phase 4 single run (0.760) lies inside the baseline's spread over seeds.
-- **Switching augmentation off did not hurt** within 50 epochs, but its gain does not pass the
-  rule, so augmentation stays on.
 
 Full analysis: [notebooks/04_experiments.ipynb](notebooks/04_experiments.ipynb).
 
-![Validation 3D Dice per seed for each round-1 experiment](reports/figures/experiments_seeds.png)
+![Validation 3D Dice per seed for each experiment](reports/figures/experiments_seeds.png)
 
 ## Limitations
 
