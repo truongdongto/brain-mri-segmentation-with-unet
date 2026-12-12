@@ -78,3 +78,15 @@ def test_threshold_and_empty_slice_false_alarms():
 def test_compute_needs_at_least_one_batch():
     with pytest.raises(ValueError, match="No batches"):
         SegmentationMeter().compute()
+
+
+def test_binary_update_matches_the_logit_update():
+    target = torch.zeros(2, 1, 8, 8)
+    target[0, 0, 2:6, 2:6] = 1
+    pred = torch.zeros_like(target)
+    pred[0, 0, 3:7, 3:7] = 1
+    pred[1, 0, 0, 0] = 1  # a false alarm on the empty slice
+    from_logits, from_binary = SegmentationMeter(), SegmentationMeter()
+    from_logits.update(_logits(pred), target, ["P1", "P1"], [1, 2])
+    from_binary.update_binary(pred.bool(), target, ["P1", "P1"], [1, 2])
+    assert from_binary.compute() == from_logits.compute()

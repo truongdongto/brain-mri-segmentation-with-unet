@@ -22,6 +22,7 @@ lower-grade glioma collection, obtained from The Cancer Imaging Archive (TCIA).
 ├── configs/            default.yaml, debug/kaggle overrides, experiments/ (one change each)
 ├── data/               raw/ and processed/ are git-ignored; splits.csv is committed
 ├── notebooks/          01 EDA, 02 pipeline check, 03 baseline, 04 experiments, Kaggle runners
+├── outputs/            git-ignored runs: phase4/, phase5/{round1,round2,final}/, evaluation/
 ├── reports/figures/    figures used in the README and write-up
 ├── scripts/            download_data.sh
 ├── src/brainseg/
@@ -31,6 +32,8 @@ lower-grade glioma collection, obtained from The Cancer Imaging Archive (TCIA).
 │   ├── metrics.py      per-patient 3D Dice, tumour-slice Dice, empty-slice false alarms
 │   ├── engine.py       train/eval loops, AMP, early stopping, checkpoints
 │   ├── train.py        CLI: train, resume, overfit check, data check
+│   ├── postprocess.py  3D connected components per patient: none, largest, min size
+│   ├── evaluate.py     CLI: predict runs on val/test (cached, optional TTA), score, ensemble
 │   ├── config.py       config loading with inheritance and CLI overrides
 │   ├── utils.py        seeding, device selection, run directories
 │   └── viz.py          MRI + mask plotting helpers
@@ -91,6 +94,25 @@ trains every experiment × seed in one Kaggle session. It skips finished runs, s
 ```bash
 python -m brainseg.train --config configs/experiments/focal-tversky.yaml seed=43
 ```
+
+### Evaluation (Phase 6)
+
+`brainseg.evaluate` predicts each run's `best.pt` on a split, then scores it with the same
+metrics as during training. Predictions are cached in the run folder (`probs_<split>.npz`), so
+changing the threshold or the post-processing needs no new prediction. Post-processing works on
+3D connected components per patient: `none`, `largest_component`, or `min_size` (smallest
+component kept, in voxels). Settings come from the `evaluate` section of the config; flags
+override them.
+
+```bash
+# Three seeds of one configuration on validation, with TTA, post-processing and their ensemble
+python -m brainseg.evaluate outputs/phase5/final/*_final-r34-sampler-ft-s* --split val \
+    --tta --postprocess min_size --min-size 250 --ensemble
+```
+
+Each call writes `metrics.csv` (one row per run, the ensemble, mean and std over runs),
+per-patient and per-slice tables and `settings.json` to `outputs/evaluation/<timestamp>_<split>/`.
+The test split is evaluated once, after every choice has been made on validation.
 
 ### Developing on an Intel Mac
 

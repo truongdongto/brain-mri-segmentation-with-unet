@@ -67,6 +67,12 @@ train:
   grad_clip: 1.0          # max gradient norm; null disables clipping
   deterministic: false    # true = bit-reproducible cuDNN, but slower
 
+evaluate:                 # Phase 6 (python -m brainseg.evaluate): chosen on validation, used once on test
+  tta: false              # also predict the horizontally flipped image and average the two
+  threshold: 0.5          # probability counted as tumour
+  postprocess: none       # none | largest_component | min_size (3D components per patient)
+  min_size: 250           # min_size: smallest 3D component kept, in voxels (see postprocess.py)
+
 logging:
   tracker: none           # none | wandb
   project: brain-mri-segmentation

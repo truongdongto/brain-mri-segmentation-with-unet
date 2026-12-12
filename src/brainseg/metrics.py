@@ -57,7 +57,20 @@ class SegmentationMeter:
         patient_ids: Sequence[str],
         slice_idx: Sequence[int] | torch.Tensor | None = None,
     ) -> None:
+        """Add a batch of logits: a probability >= `threshold` counts as tumour."""
         preds = torch.sigmoid(logits.float()) >= self.threshold
+        self.update_binary(preds, masks, patient_ids, slice_idx)
+
+    @torch.no_grad()
+    def update_binary(
+        self,
+        preds: torch.Tensor,
+        masks: torch.Tensor,
+        patient_ids: Sequence[str],
+        slice_idx: Sequence[int] | torch.Tensor | None = None,
+    ) -> None:
+        """Add a batch of binary predictions (e.g. after post-processing); same shape as masks."""
+        preds = preds.bool()
         targets = masks > 0.5
         dims = tuple(range(1, preds.ndim))
         counts = {
