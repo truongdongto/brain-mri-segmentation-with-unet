@@ -4,6 +4,11 @@ Segmenting FLAIR abnormalities in brain MRI of lower-grade glioma (LGG) patients
 U-Net, evaluated on **patient-level splits** so that no patient appears in both training
 and test data.
 
+**Result on 17 held-out test patients:** mean per-patient 3D Dice **0.871** (95% CI
+0.836–0.903) with an ImageNet-pretrained ResNet34 U-Net, against 0.808 for a U-Net trained from
+scratch. Every choice was made on validation first; the test set was evaluated once
+([results](#results)).
+
 > Work in progress. See the [roadmap](#roadmap).
 
 ## Dataset
@@ -171,20 +176,24 @@ gamma. No vertical flip.
 - [x] Phase 3: data pipeline (patient-level split, augmentation)
 - [x] Phase 4: baseline U-Net implemented from scratch
 - [x] Phase 5: experiments (loss, sampling, pretrained encoder, 2.5D input, combinations)
-- [ ] Phase 6: evaluation and error analysis
+- [x] Phase 6: evaluation and error analysis
 - [ ] Phase 7: tumour volume and shape features vs. genomic subtypes
 - [ ] Phase 8: Gradio demo on Hugging Face Spaces
 - [ ] Phase 9: write-up
 
 ## Results
 
-Validation set (17 patients, 594 slices), threshold 0.5. Test-set results come in Phase 6, once
-all choices have been made on validation.
+Mean per-patient 3D Dice over three seeds (mean ± std). Every choice was made on the 17
+validation patients (594 slices); the 17 test patients (606 slices) were evaluated once, at the
+end of Phase 6.
 
-| Model | Validation 3D Dice (3 seeds) |
-|---|---:|
-| Baseline: U-Net from scratch, BCE + soft Dice | 0.738 ± 0.031 |
-| **Chosen: U-Net with ImageNet ResNet34 encoder, tumour-weighted sampler, Focal Tversky** | **0.851 ± 0.002** |
+| Model | Validation | Test | Test 95% CI |
+|---|---:|---:|---:|
+| Baseline: U-Net from scratch, BCE + soft Dice | 0.738 ± 0.031 | 0.808 ± 0.025 | [0.764, 0.849] |
+| U-Net with ImageNet ResNet34 encoder | 0.832 ± 0.021 | 0.855 ± 0.017 | [0.816, 0.892] |
+| **+ tumour-weighted sampler + Focal Tversky (chosen)** | **0.851 ± 0.002** | **0.871 ± 0.001** | [0.836, 0.903] |
+
+The sections below follow the project in order: baseline, experiments, inference pipeline, test.
 
 ### Baseline (Phase 4)
 
@@ -268,14 +277,67 @@ encoder alone, and the decision rule is the same.
 - **Chosen for Phase 6: + sampler + Focal Tversky.** This is a judgement, not a pass of the rule.
   All three candidates share the same architecture and inference cost. This one is the most
   stable, misses the fewest tumour slices, and has the best Dice on small tumours (0.63 against
-  0.54). Its cost is a few more false alarms, which post-processing in Phase 6 targets. The test
-  set will report all three seeds, and the encoder alone next to it.
+  0.54). Its cost is a few more false alarms. The test set reports all three seeds, with the
+  encoder alone next to it (see below).
 - **Training for all 50 epochs did not help the encoder alone** (0.832, against 0.836 with early
   stopping), so early stopping had not been holding it back.
 
 Full analysis: [notebooks/04_experiments.ipynb](notebooks/04_experiments.ipynb).
 
 ![Final round: 3D Dice per seed and mean validation curves](reports/figures/experiments_final.png)
+
+### Inference pipeline (Phase 6, validation)
+
+Test-time augmentation (horizontal flip), the threshold (0.30–0.70) and post-processing (keep
+the largest 3D component, or remove components below 50–500 voxels) were tested step by step on
+validation. The rule was fixed in advance: a change must raise the mean 3D Dice by at least
+0.005, for every seed, without missing more tumour slices. **No step passed**, so the model is
+used as trained: no TTA, threshold 0.5, no post-processing.
+
+- **TTA and the threshold barely matter.** TTA changed the mean 3D Dice by −0.0007 and the
+  threshold by at most 0.0004, because the probabilities are close to 0 or 1.
+- **Post-processing traded false alarms against missed tumour.** Keeping only the largest 3D
+  component raised the 3D Dice by 0.010 and removed 83% of the false alarms, but it deleted real
+  tumour on 2.7 slices per run, so the rule rejected it. Removing components below 250 voxels
+  cut false alarms by 60% at no cost, but gained only 0.003.
+
+Full analysis: [notebooks/05_validation_tuning.ipynb](notebooks/05_validation_tuning.ipynb).
+
+### Test set (Phase 6)
+
+Evaluated once, at commit `82c68e8`, after the pipeline above had been committed.
+
+| Model | 3D Dice | 3D IoU | Dice, tumour slices | Missed tumour slices | False alarms |
+|---|---:|---:|---:|---:|---:|
+| Baseline | 0.808 ± 0.025 | 0.689 | 0.733 | 8.7 | 9.9% |
+| Pretrained encoder alone | 0.855 ± 0.017 | 0.756 | 0.772 | 11.3 | 2.8% |
+| **Chosen model** | **0.871 ± 0.001** | **0.778** | **0.808** | **5.3** | 4.5% |
+
+Missed tumour slices: out of 206 per run, with no predicted pixel. False alarms: share of the 400
+empty test slices with any predicted pixel. All values are means over three seeds.
+
+- **The validation ranking holds on unseen patients.** The chosen model is again the most stable
+  over seeds, and it beats the encoder alone by 0.016 on test (0.019 on validation).
+- **Every model scores higher on test than on validation** (+0.02 to +0.07). The test split
+  happens to contain no very hard case: the worst patient scores 0.73, against 0.63 on
+  validation. With 17 patients per split, the fair summary is a 3D Dice of about 0.85–0.87.
+- **The Phase 5 trade-off reproduces.** The chosen model misses half as many tumour slices as
+  the encoder alone (5.3 against 11.3). On the smallest tumours (< 0.5% of the image) it reaches
+  Dice 0.58, against 0.47 for the encoder alone and 0.39 for the baseline. In exchange it raises
+  more false alarms than the encoder alone (18 against 11 empty slices per run).
+- **No lesion is missed:** every test patient scores between 0.73 and 0.96. The three worst are
+  the two smallest tumours and the largest, most diffuse one. The remaining errors lie at
+  uncertain boundaries: faint margins, darker pockets and lesion edges.
+- **The only scan from institution EZ is a test patient**, so that site was never seen in
+  training. It scores 0.91; with one patient, this is only a hint of generalisation to a new site.
+- **Comparison:** Buda et al. (2019) report a mean Dice of 82% with their own split and
+  evaluation; this model reaches 87.1% on test. The comparison is only indicative.
+
+Full analysis: [notebooks/06_test_evaluation.ipynb](notebooks/06_test_evaluation.ipynb).
+
+![Per-patient 3D Dice on validation and test, for each model](reports/figures/evaluation_test_per_patient.png)
+
+![The five worst test patients; green: ground truth, red: prediction](reports/figures/evaluation_test_worst.png)
 
 ## Limitations
 
