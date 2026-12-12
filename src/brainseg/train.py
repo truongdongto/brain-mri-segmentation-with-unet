@@ -9,8 +9,9 @@ Usage:
     python -m brainseg.train --resume outputs/<run> [train.epochs=80]    # continue a run
 
 A run directory `outputs/<timestamp>_<experiment_name>/` holds config.yaml, history.csv (one
-row per epoch), best.pt (best validation 3D Dice), last.pt (everything needed to resume) and
-summary.json.
+row per epoch), best.pt (best validation 3D Dice), last.pt (everything needed to resume),
+summary.json, and the validation results of the best epoch per patient (val_patients.csv) and
+per slice (val_slices.csv), so error analysis needs no new predictions.
 """
 
 from __future__ import annotations
@@ -31,7 +32,7 @@ import torch
 from omegaconf import DictConfig, OmegaConf
 from torch.utils.data import default_collate
 
-from brainseg.config import load_config
+from brainseg.config import load_config, load_run_config
 from brainseg.data.pipeline import build_data
 from brainseg.data.split import summarize_split
 from brainseg.engine import (
@@ -44,6 +45,7 @@ from brainseg.engine import (
     train_one_epoch,
 )
 from brainseg.losses import BCELoss, build_loss
+from brainseg.metrics import SegmentationMeter
 from brainseg.models import build_model, count_parameters
 from brainseg.tracking import make_tracker
 from brainseg.utils import create_run_dir, get_device, seed_everything
@@ -142,6 +144,12 @@ def run_overfit(cfg: DictConfig, device: torch.device, steps: int) -> list[dict]
     return history
 
 
+def save_val_tables(meter: SegmentationMeter, run_dir: Path) -> None:
+    """Write the per-patient and per-slice validation results of one epoch to the run folder."""
+    meter.patient_table().to_csv(run_dir / "val_patients.csv")  # index: patient_id
+    meter.slice_table().to_csv(run_dir / "val_slices.csv", index=False)
+
+
 def _log_epoch(row: dict, epochs: int, improved: bool) -> None:
     log.info(
         "epoch %3d/%d | train loss %.4f | val loss %.4f | val 3D Dice %.4f | "
@@ -229,7 +237,7 @@ def fit(cfg: DictConfig, run_dir: Path, device: torch.device, resume: bool = Fal
             cfg.train.grad_clip,
             progress=progress,
         )
-        val, _ = evaluate(
+        val, meter = evaluate(
             model,
             data.loaders["val"],
             loss_fn,
@@ -248,6 +256,7 @@ def fit(cfg: DictConfig, run_dir: Path, device: torch.device, resume: bool = Fal
         pd.DataFrame(history).to_csv(run_dir / "history.csv", index=False)
         if improved:
             save_checkpoint(run_dir / "best.pt", model, epoch=epoch, metrics=val, config=config)
+            save_val_tables(meter, run_dir)
         save_checkpoint(
             run_dir / "last.pt",
             model,
@@ -288,8 +297,10 @@ def fit(cfg: DictConfig, run_dir: Path, device: torch.device, resume: bool = Fal
 def main(argv: Sequence[str] | None = None) -> dict | list | None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     args = parse_args(argv)
-    config_path = Path(args.resume) / "config.yaml" if args.resume else args.config
-    cfg = load_config(config_path, args.overrides)
+    if args.resume:
+        cfg = load_run_config(args.resume, args.overrides)
+    else:
+        cfg = load_config(args.config, args.overrides)
 
     seed_everything(cfg.seed, deterministic=cfg.train.deterministic)
     device = get_device(cfg.device)

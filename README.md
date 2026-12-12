@@ -21,7 +21,7 @@ lower-grade glioma collection, obtained from The Cancer Imaging Archive (TCIA).
 ```
 ├── configs/            default.yaml, debug/kaggle overrides, experiments/ (one change each)
 ├── data/               raw/ and processed/ are git-ignored; splits.csv is committed
-├── notebooks/          01 EDA, 02 pipeline check, 03 baseline analysis, Kaggle runners
+├── notebooks/          01 EDA, 02 pipeline check, 03 baseline, 04 experiments, Kaggle runners
 ├── reports/figures/    figures used in the README and write-up
 ├── scripts/            download_data.sh
 ├── src/brainseg/
@@ -154,6 +154,8 @@ gamma. No vertical flip.
 Validation set (17 patients, 594 slices), threshold 0.5. Test-set results come in Phase 6, once
 all choices have been made on validation.
 
+### Baseline (Phase 4)
+
 | Model | Params | 3D Dice | 3D IoU | Dice, tumour slices | False alarms, empty slices | Time / epoch |
 |---|---:|---:|---:|---:|---:|---:|
 | U-Net from scratch, BCE + soft Dice (baseline) | 7.8M | **0.760** | 0.644 | 0.700 | 5.5% | 31 s |
@@ -178,6 +180,41 @@ Full analysis: [notebooks/03_baseline_training.ipynb](notebooks/03_baseline_trai
 ![Baseline learning curves: loss, validation Dice and false alarms per epoch](reports/figures/baseline_learning_curves.png)
 
 ![Worst and best validation patients; green: ground truth, red: prediction](reports/figures/baseline_best_worst.png)
+
+### Experiments, round 1 (Phase 5)
+
+Each experiment changes one thing in the baseline and runs with three seeds (42, 43, 44). The
+decision rule was fixed before the runs: keep a change only if its mean gain exceeds twice the
+baseline's standard deviation over seeds **and** the bootstrap 95% CI of the per-patient gain
+excludes 0.
+
+| Experiment | 3D Dice (mean ± std) | Gain [95% CI] | Recall | Missed tumour slices | False alarms |
+|---|---:|---:|---:|---:|---:|
+| Baseline | 0.738 ± 0.031 | | 0.77 | 15.0 | 13.8% |
+| Focal Tversky loss (α = 0.7) | 0.797 ± 0.033 | +0.059 [0.020, 0.104] | 0.87 | 12.3 | 11.0% |
+| **Tumour-weighted sampler** | **0.822 ± 0.013** | **+0.084 [0.042, 0.133]** | 0.84 | 9.3 | 9.8% |
+| No augmentation | 0.771 ± 0.024 | +0.033 [0.014, 0.054] | 0.76 | 15.3 | 8.0% |
+
+Missed tumour slices: out of 191 per run, with no predicted pixel. False alarms: share of the 403
+empty slices with any predicted pixel. Recall and both counts are means over the seeds.
+
+- **Only the tumour-weighted sampler passes the rule.** All three of its seeds beat every baseline
+  seed, and it still leads when all runs are compared over the same first 21 epochs. It misses
+  38% fewer tumour slices, and Dice on small tumours (< 1% of the image) rises from 0.47 to 0.58.
+- **Focal Tversky fixes the under-segmentation**, as intended: recall rises from 0.77 to 0.87 at
+  unchanged precision. Its gain (1.9 baseline std) is just short of the threshold, so it moves on
+  to the combination round on top of the sampler.
+- **Both help most on the hardest patients.** The four worst baseline patients (0.28–0.55) gain
+  0.15–0.32 with the sampler.
+- **Lesson on the protocol:** with a patience of 10 epochs, early stopping cut all baseline runs
+  short (21–41 epochs) on noisy validation scores. The final round trains every run for the full
+  50 epochs. The Phase 4 single run (0.760) lies inside the baseline's spread over seeds.
+- **Switching augmentation off did not hurt** within 50 epochs, but its gain does not pass the
+  rule, so augmentation stays on.
+
+Full analysis: [notebooks/04_experiments.ipynb](notebooks/04_experiments.ipynb).
+
+![Validation 3D Dice per seed for each round-1 experiment](reports/figures/experiments_seeds.png)
 
 ## Limitations
 

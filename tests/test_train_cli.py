@@ -48,10 +48,18 @@ def test_training_writes_a_complete_run_that_can_be_resumed(lgg_dir, tmp_path):
         ["--config", config, *_synthetic(lgg_dir, tmp_path), *TINY_MODEL, "train.epochs=2"]
     )
     run_dir = Path(summary["run_dir"])
-    for name in ("config.yaml", "history.csv", "best.pt", "last.pt", "summary.json"):
+    files = ("config.yaml", "history.csv", "best.pt", "last.pt", "summary.json")
+    for name in (*files, "val_patients.csv", "val_slices.csv"):
         assert (run_dir / name).exists(), name
     assert summary["epochs_run"] == 2
     assert 0.0 <= summary["best_val"]["dice_3d"] <= 1.0
+
+    # The saved tables are those of the best epoch: they reproduce its stored metrics
+    patients = pd.read_csv(run_dir / "val_patients.csv", index_col="patient_id")
+    slices = pd.read_csv(run_dir / "val_slices.csv")
+    assert patients.dice.mean() == pytest.approx(summary["best_val"]["dice_3d"])
+    assert len(slices) == patients.n_slices.sum()
+    assert {"tp", "fp", "fn", "target_px", "pred_px", "dice"} <= set(slices.columns)
 
     resumed = main(["--resume", str(run_dir), "train.epochs=3"])
     assert pd.read_csv(run_dir / "history.csv").epoch.tolist() == [1, 2, 3]

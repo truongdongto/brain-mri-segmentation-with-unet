@@ -4,7 +4,7 @@ import pytest
 from omegaconf import OmegaConf
 from omegaconf.errors import ConfigKeyError
 
-from brainseg.config import load_config
+from brainseg.config import DEFAULT_CONFIG, load_config, load_run_config
 
 CONFIGS = Path(__file__).resolve().parents[1] / "configs"
 
@@ -61,3 +61,18 @@ def test_baseline_experiment_is_the_default_config():
     baseline = load_config(CONFIGS / "experiments/baseline.yaml", ["experiment_name=x"])
     default = load_config(CONFIGS / "default.yaml", ["experiment_name=x"])
     assert OmegaConf.to_container(baseline) == OmegaConf.to_container(default)
+
+
+def test_default_config_path_points_at_the_repository():
+    assert DEFAULT_CONFIG == CONFIGS / "default.yaml"
+
+
+def test_run_config_from_older_code_gets_new_keys_from_defaults(tmp_path):
+    old = OmegaConf.to_container(load_config(CONFIGS / "default.yaml", ["seed=7"]))
+    del old["data"]["input_mode"]  # a key added after the run was made
+    OmegaConf.save(OmegaConf.create(old), tmp_path / "config.yaml")
+    cfg = load_run_config(tmp_path, ["train.epochs=3"])
+    assert cfg.data.input_mode == "2d"  # filled in from default.yaml
+    assert cfg.seed == 7 and cfg.train.epochs == 3  # the run's values and overrides win
+    with pytest.raises(ConfigKeyError):
+        load_run_config(tmp_path, ["train.learning_rate=1e-3"])
