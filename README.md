@@ -21,7 +21,7 @@ lower-grade glioma collection, obtained from The Cancer Imaging Archive (TCIA).
 ```
 ├── configs/            default.yaml, debug/kaggle overrides, experiments/ (one change each)
 ├── data/               raw/ and processed/ are git-ignored; splits.csv is committed
-├── notebooks/          01 EDA, 02 pipeline check, 03 baseline, 04 experiments, Kaggle runners
+├── notebooks/          01 EDA, 02 pipeline, 03 baseline, 04 experiments, 05 val tuning, 06 test
 ├── outputs/            git-ignored runs: phase4/, phase5/{round1,round2,final}/, evaluation/
 ├── reports/figures/    figures used in the README and write-up
 ├── scripts/            download_data.sh
@@ -112,7 +112,11 @@ python -m brainseg.evaluate outputs/phase5/final/*_final-r34-sampler-ft-s* --spl
 
 Each call writes `metrics.csv` (one row per run, the ensemble, mean and std over runs),
 per-patient and per-slice tables and `settings.json` to `outputs/evaluation/<timestamp>_<split>/`.
-The test split is evaluated once, after every choice has been made on validation.
+The test split is evaluated once, after every choice has been made on validation:
+[notebooks/05_validation_tuning.ipynb](notebooks/05_validation_tuning.ipynb) chooses TTA, the
+threshold and the post-processing with a rule fixed in advance and writes
+`configs/evaluation.yaml`. [notebooks/06_test_evaluation.ipynb](notebooks/06_test_evaluation.ipynb)
+then evaluates the test set; it refuses to run until that file and notebook 05 are committed.
 
 ### Developing on an Intel Mac
 

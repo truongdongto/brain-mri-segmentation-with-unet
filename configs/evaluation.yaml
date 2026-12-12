@@ -1,0 +1,9 @@
+# Phase 6 inference pipeline, chosen on validation in notebooks/05_validation_tuning.ipynb.
+# Commit it with that notebook before running notebooks/06_test_evaluation.ipynb, and do
+# not change it afterwards: the test set is evaluated once, with these settings.
+base: default.yaml
+evaluate:
+  tta: false
+  threshold: 0.5
+  postprocess: none
+  min_size: 250
