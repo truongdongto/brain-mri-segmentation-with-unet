@@ -1,7 +1,7 @@
 # Segmenting and measuring lower-grade gliomas in brain MRI
 
 *A technical report on a U-Net pipeline evaluated with fixed decision rules.*
-[README](../README.md) · [Detailed results](results.md) · [Usage](usage.md)
+[README](../README.md) · [Live demo](https://huggingface.co/spaces/truongdongto/brain-mri-lgg-segmentation) · [Detailed results](results.md) · [Usage](usage.md)
 
 ## Summary
 

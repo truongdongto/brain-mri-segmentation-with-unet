@@ -1,0 +1,36 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below, and cite the dataset (Buda et al., 2019)."
+title: "Brain MRI Segmentation of Lower-Grade Glioma"
+abstract: >-
+  U-Net segmentation of the FLAIR abnormality in brain MRI of lower-grade glioma patients,
+  evaluated with patient-level splits and fixed decision rules, with tumour measurements,
+  shape-genomic association tests and an in-browser demo.
+authors:
+  - alias: truongdongto
+repository-code: "https://github.com/truongdongto/brain-mri-segmentation-with-unet"
+url: "https://huggingface.co/spaces/truongdongto/brain-mri-lgg-segmentation"
+license: MIT
+version: "1.0"
+date-released: "2026-12-13"
+keywords:
+  - medical imaging
+  - segmentation
+  - MRI
+  - U-Net
+  - glioma
+references:
+  - type: article
+    title: "Association of genomic subtypes of lower-grade gliomas with shape features automatically extracted by a deep learning algorithm"
+    authors:
+      - family-names: Buda
+        given-names: Mateusz
+      - family-names: Saha
+        given-names: Ashirbani
+      - family-names: Mazurowski
+        given-names: Maciej A.
+    journal: "Computers in Biology and Medicine"
+    volume: 109
+    start: 218
+    end: 225
+    year: 2019
+    doi: "10.1016/j.compbiomed.2019.05.002"

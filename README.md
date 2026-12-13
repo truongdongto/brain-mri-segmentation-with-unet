@@ -9,9 +9,11 @@ statistical analysis of the model's measurements, and an in-browser demo.
 **[Technical report](docs/report.md)** · [Detailed results](docs/results.md) ·
 [Usage](docs/usage.md) · [Model](https://huggingface.co/truongdongto/brain-mri-lgg-unet)
 
-![Three test patients never seen in training, with the manual outline in green and the model's in red](reports/figures/overview_examples.png)
+![The live demo segmenting a test patient in the browser](reports/figures/demo.gif)
 
-*Three test patients never seen in training. Green: manual mask; red: model.*
+*The [live demo](https://huggingface.co/spaces/truongdongto/brain-mri-lgg-segmentation) on the
+hardest test patient, a small tumour. It runs in the browser in under a second with WebGPU, and
+its 3D Dice (0.724) is identical to that of the Python pipeline.*
 
 ## Results
 
@@ -31,6 +33,11 @@ Mean per-patient 3D Dice on held-out patients, over three training seeds (mean �
   ICC 0.98.
 - **Shape and genomic subtype.** Tumour compactness differs between genomic subtypes: 12 of 55
   planned tests remain significant after Benjamini–Hochberg correction.
+
+![Three test patients never seen in training, with the manual outline in green and the model's in red](reports/figures/overview_examples.png)
+
+*Three test patients never seen in training: a typical case, the easiest and the hardest. Green:
+manual mask; red: model.*
 
 ## Highlights
 
@@ -153,9 +160,8 @@ demo are described in [docs/usage.md](docs/usage.md).
 - [x] Phase 5: experiments (loss, sampling, pretrained encoder, 2.5D input, combinations)
 - [x] Phase 6: evaluation and error analysis
 - [x] Phase 7: tumour volume and shape features vs. genomic subtypes
-- [ ] Phase 8: demo on Hugging Face Spaces (deployed privately; public once the data terms are
-  checked)
-- [ ] Phase 9: write-up
+- [x] Phase 8: in-browser demo on Hugging Face Spaces (ONNX Runtime Web)
+- [x] Phase 9: write-up (README, technical report)
 
 ## License
 

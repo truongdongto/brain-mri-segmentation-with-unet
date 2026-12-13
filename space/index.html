@@ -7,7 +7,11 @@
     <link rel="stylesheet" href="style.css" />
     <!-- TIFF decoding (the dataset's format); browsers only decode PNG and JPEG themselves -->
     <script src="https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.js"></script>
-    <script type="module" src="app.js"></script>
+    <script
+      type="module"
+      src="app.js"
+      onerror="document.getElementById('status').textContent = 'Could not load the app. A private Space blocks its files inside the Hugging Face page: make it public, or run it locally.'"
+    ></script>
   </head>
   <body>
     <main>

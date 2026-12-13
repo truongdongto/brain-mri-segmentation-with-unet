@@ -38,9 +38,33 @@ async function download(url, label) {
   return bytes;
 }
 
+/**
+ * The model bytes, from the browser's Cache Storage when a previous visit saved them: the 98 MB
+ * download then happens once. The cache key names the run, so a new model replaces the old one.
+ */
+async function loadModelBytes() {
+  const key = `model.onnx?run=${encodeURIComponent(meta.source)}`;
+  const cache = "caches" in self ? await caches.open("brainseg-model").catch(() => null) : null;
+  const hit = cache && (await cache.match(key));
+  if (hit) {
+    setStatus("Loading model from the browser cache…");
+    return new Uint8Array(await hit.arrayBuffer());
+  }
+  setStatus("Loading model (98 MB, once)…");
+  const bytes = await download("model.onnx", "Loading model (98 MB, once)…");
+  if (cache) {
+    for (const old of await cache.keys()) await cache.delete(old); // drop earlier models
+    await cache.put(key, new Response(bytes)).catch(() => {}); // e.g. storage quota: skip caching
+  }
+  return bytes;
+}
+
 async function loadModel() {
-  meta = await (await fetch("model.json")).json();
-  const model = await download("model.onnx", "Loading model (98 MB)…");
+  setStatus("Loading model…");
+  const response = await fetch("model.json");
+  if (!response.ok) throw new Error(`model.json returned ${response.status}`);
+  meta = await response.json();
+  const model = await loadModelBytes();
   const forced = new URLSearchParams(location.search).get("backend");
   const providers = forced ? [forced] : navigator.gpu ? ["webgpu", "wasm"] : ["wasm"];
   setStatus("Preparing model…");
