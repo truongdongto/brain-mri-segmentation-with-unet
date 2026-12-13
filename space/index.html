@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Brain MRI segmentation: lower-grade glioma</title>
+    <title>Brain MRI tumour segmentation</title>
     <link rel="stylesheet" href="style.css" />
     <!-- TIFF decoding (the dataset's format); browsers only decode PNG and JPEG themselves -->
     <script src="https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.js"></script>
@@ -11,56 +11,59 @@
   </head>
   <body>
     <main>
-      <h1>Brain MRI segmentation: lower-grade glioma</h1>
-      <p>
-        A U-Net with an ImageNet-pretrained ResNet34 encoder outlines the FLAIR abnormality on each
-        axial slice of a brain MRI scan. On 17 test patients it reaches a mean per-patient 3D Dice
-        of <strong>0.87</strong>. Everything runs in your browser: no image leaves your computer.
-        <a href="https://github.com/truongdongto/brain-mri-segmentation-with-unet">Project, training and evaluation</a>.
+      <h1>Brain MRI tumour segmentation</h1>
+      <p class="sub">
+        U-Net for lower-grade glioma · test 3D Dice 0.87 · runs in your browser ·
+        <a href="https://github.com/truongdongto/brain-mri-segmentation-with-unet">GitHub</a>
       </p>
-
       <p class="status" id="status">Loading…</p>
 
       <div class="layout">
         <section class="controls">
-          <h2>Example scan</h2>
-          <p class="hint">Test patients, never seen during training. Green: manual mask.</p>
+          <label for="example">Example (test patient)</label>
           <select id="example"></select>
           <button id="run-example" disabled>Segment example</button>
 
-          <h2>Your own scan</h2>
-          <p class="hint">
-            The slices of <strong>one</strong> scan in the format of the
-            <a href="https://www.kaggle.com/datasets/mateuszbuda/lgg-mri-segmentation">LGG MRI Segmentation dataset</a>:
-            256 × 256 TIF or PNG, three channels (pre-contrast, FLAIR, post-contrast) or FLAIR only,
-            named <code>&lt;scan&gt;_&lt;n&gt;.tif</code>. Add <code>&lt;scan&gt;_&lt;n&gt;_mask.tif</code>
-            files to compare with a manual mask. Upload the whole scan: intensities are normalised
-            over the uploaded slices, as in training.
-          </p>
+          <label for="files">Or your own scan</label>
           <input id="files" type="file" multiple accept=".tif,.tiff,.png,.jpg,.jpeg" />
           <button id="run-upload" disabled>Segment upload</button>
+          <details>
+            <summary>Upload format</summary>
+            <p>
+              All slices of <strong>one</strong> scan, as in the
+              <a href="https://www.kaggle.com/datasets/mateuszbuda/lgg-mri-segmentation">LGG MRI Segmentation dataset</a>:
+              256 × 256 TIF or PNG, three channels (pre-contrast, FLAIR, post-contrast) or FLAIR
+              only, named <code>&lt;scan&gt;_&lt;n&gt;.tif</code>. Add
+              <code>&lt;scan&gt;_&lt;n&gt;_mask.tif</code> files to get the Dice.
+            </p>
+          </details>
 
           <div id="summary"></div>
         </section>
 
         <section class="viewer">
           <canvas id="picture" width="512" height="512"></canvas>
-          <p class="legend"><span class="red">red</span>: model · <span class="green">green</span>: manual mask</p>
-          <label for="slice" id="slice-label">Slice</label>
-          <input id="slice" type="range" min="0" max="0" value="0" disabled />
+          <input id="slice" type="range" min="0" max="0" value="0" disabled aria-label="Slice" />
+          <p class="legend">
+            <span id="slice-label"></span>
+            <span class="red">■ model</span> <span class="green">■ manual</span>
+          </p>
         </section>
       </div>
 
-      <p class="disclaimer">
-        <strong>Research and education only. Not a medical device; do not use it for diagnosis or
-        treatment.</strong> The model was trained on 76 patients of one public dataset and may fail
-        on other scanners, protocols or diseases.
-      </p>
-      <p class="footnote">
-        The preprocessing and the model match the Python pipeline exactly with the WebAssembly
-        backend (identical masks on the three examples). With WebGPU, borderline pixels may rarely
-        differ; add <code>?backend=wasm</code> to the address to use WebAssembly only.
-      </p>
+      <footer>
+        <p class="disclaimer">Research demo only, not for diagnosis.</p>
+        <details>
+          <summary>About</summary>
+          <p>
+            Images never leave your computer: the model runs in the browser with ONNX Runtime Web.
+            With the WebAssembly backend, results are identical to the Python pipeline; WebGPU is
+            faster but may rarely differ on borderline pixels (add <code>?backend=wasm</code> to
+            the address to force WebAssembly). The model was trained on 76 patients of one public
+            dataset and may fail on other scanners or diseases.
+          </p>
+        </details>
+      </footer>
     </main>
   </body>
 </html>

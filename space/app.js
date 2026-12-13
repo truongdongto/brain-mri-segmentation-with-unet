@@ -27,7 +27,7 @@ async function download(url, label) {
     chunks.push(value);
     received += value.length;
     const amount = total ? `${Math.round((100 * received) / total)}%` : `${Math.round(received / 1e6)} MB`;
-    setStatus(`${label}: ${amount}`);
+    setStatus(`${label} ${amount}`);
   }
   const bytes = new Uint8Array(received);
   let offset = 0;
@@ -40,13 +40,12 @@ async function download(url, label) {
 
 async function loadModel() {
   meta = await (await fetch("model.json")).json();
-  const model = await download("model.onnx", "Downloading the model (98 MB, once per visit)");
+  const model = await download("model.onnx", "Loading model (98 MB)…");
   const forced = new URLSearchParams(location.search).get("backend");
   const providers = forced ? [forced] : navigator.gpu ? ["webgpu", "wasm"] : ["wasm"];
-  setStatus("Preparing the model…");
+  setStatus("Preparing model…");
   session = await ort.InferenceSession.create(model, { executionProviders: providers });
-  const backend = providers[0] === "webgpu" ? "WebGPU, or WebAssembly if WebGPU fails" : "WebAssembly";
-  setStatus(`Model ready (${backend}). Choose an example or upload a scan.`);
+  setStatus("Ready.");
   $("run-example").disabled = false;
   $("run-upload").disabled = false;
 }
@@ -59,13 +58,13 @@ async function loadExamples() {
   for (const example of listing) {
     const option = document.createElement("option");
     option.value = JSON.stringify(example);
-    option.textContent = `${example.name} (${example.description}, ${example.slices} slices)`;
+    option.textContent = `${example.name} · ${example.description}`;
     select.append(option);
   }
 }
 
 async function readExample(example) {
-  setStatus(`Loading ${example.name}…`);
+  setStatus("Loading example…");
   const response = await fetch(`examples/${example.file}`);
   if (!response.ok) throw new Error(`Could not download the example (${response.status})`);
   let bytes = new Uint8Array(await response.arrayBuffer());
@@ -124,7 +123,7 @@ async function readUpload(files) {
   const slices = [];
   let resized = false;
   for (const [k, file] of images.entries()) {
-    setStatus(`Reading slice ${k + 1} of ${images.length}…`);
+    setStatus(`Reading ${k + 1}/${images.length}…`);
     const image = await decode(file);
     resized ||= image.width !== size || image.height !== size;
     slices.push(toRGB(image, size, true));
@@ -153,26 +152,25 @@ function render(index) {
   const canvas = $("picture");
   canvas.width = canvas.height = 2 * size;
   canvas.getContext("2d").putImageData(new ImageData(rgba, 2 * size, 2 * size), 0, 0);
-  $("slice-label").textContent = `Slice ${index + 1} of ${slices.length}`;
+  $("slice-label").textContent = `Slice ${index + 1}/${slices.length} ·`;
 }
 
 function summarise() {
   const { pred, truth, size, n } = current;
   const model = measure(pred, n, size * size);
-  if (model.volume === 0) return "<p><strong>No tumour found</strong> on these slices.</p>";
+  if (model.volume === 0) return "<p><strong>No tumour found.</strong></p>";
   const manual = truth ? measure(truth, n, size * size) : null;
   const rows = [
-    ["Tumour volume (voxels)", "volume"],
-    ["Slices with tumour", "nSlices"],
-    ["Largest section (pixels)", "maxArea"],
+    ["Volume (voxels)", "volume"],
+    ["Tumour slices", "nSlices"],
+    ["Largest section (px)", "maxArea"],
   ];
-  const head = `<tr><th></th><th>Model</th>${manual ? "<th>Manual mask</th>" : ""}</tr>`;
+  const head = `<tr><th></th><th>Model</th>${manual ? "<th>Manual</th>" : ""}</tr>`;
   const body = rows
     .map(([label, key]) => `<tr><td>${label}</td><td>${model[key]}</td>${manual ? `<td>${manual[key]}</td>` : ""}</tr>`)
     .join("");
-  const score = truth ? `<p><strong>3D Dice against the manual mask: ${dice(pred, truth).toFixed(3)}</strong></p>` : "";
-  const note = '<p class="hint">Sizes are voxel and pixel counts: the images carry no physical spacing.</p>';
-  return `${score}<table>${head}${body}</table>${note}`;
+  const score = truth ? `<p><strong>3D Dice: ${dice(pred, truth).toFixed(3)}</strong></p>` : "";
+  return `${score}<table>${head}${body}</table>`;
 }
 
 async function segment(load) {
@@ -181,12 +179,12 @@ async function segment(load) {
     const scan = await load();
     const start = performance.now();
     const pred = await predictScan(ort, session, scan.slices, meta, {
-      onProgress: (done, total) => setStatus(`Segmenting: slice ${done} of ${total}…`),
+      onProgress: (done, total) => setStatus(`Segmenting ${done}/${total}…`),
     });
     current = { ...scan, pred, n: scan.slices.length };
     const seconds = ((performance.now() - start) / 1000).toFixed(1);
-    const resized = scan.resized ? " Slices were resized to 256 × 256 by the browser, so results are approximate." : "";
-    setStatus(`Done in ${seconds} s.${resized}`);
+    const resized = scan.resized ? " (resized to 256 × 256: approximate)" : "";
+    setStatus(`Done in ${seconds} s${resized}.`);
     const slider = $("slice");
     slider.max = String(current.n - 1);
     const plane = scan.size * scan.size;
@@ -211,9 +209,9 @@ async function segment(load) {
 $("run-example").addEventListener("click", () => segment(() => readExample(JSON.parse($("example").value))));
 $("run-upload").addEventListener("click", () => {
   const files = [...$("files").files];
-  segment(() => (files.length ? readUpload(files) : Promise.reject(new Error("Choose the slices of one scan."))));
+  segment(() => (files.length ? readUpload(files) : Promise.reject(new Error("choose the slices of one scan"))));
 });
 $("slice").addEventListener("input", (event) => current && render(Number(event.target.value)));
 
-loadExamples().catch((error) => setStatus(`Could not load the examples: ${error.message}`));
-loadModel().catch((error) => setStatus(`Could not load the model: ${error.message}`));
+loadExamples().catch((error) => setStatus(`Examples unavailable: ${error.message}`));
+loadModel().catch((error) => setStatus(`Model unavailable: ${error.message}`));

@@ -31,9 +31,9 @@ from brainseg.data.index import build_slice_index, read_image
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT = ["TCGA_CS_4944", "TCGA_HT_8114", "TCGA_DU_7294"]
 DESCRIPTIONS = {
-    "TCGA_CS_4944": "typical case",
-    "TCGA_HT_8114": "the easiest",
-    "TCGA_DU_7294": "the hardest: a small tumour",
+    "TCGA_CS_4944": "typical",
+    "TCGA_HT_8114": "easiest",
+    "TCGA_DU_7294": "hardest, small tumour",
 }
 
 
