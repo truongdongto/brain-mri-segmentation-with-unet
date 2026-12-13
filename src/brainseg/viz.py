@@ -7,6 +7,7 @@ import numpy as np
 from matplotlib.axes import Axes
 from matplotlib.colors import ListedColormap
 from matplotlib.figure import Figure
+from skimage.segmentation import find_boundaries
 
 from brainseg.data.index import CHANNEL_NAMES
 
@@ -68,3 +69,26 @@ def show_sample(image: np.ndarray, mask: np.ndarray, title: str | None = None) -
         fig.suptitle(title)
     fig.tight_layout()
     return fig
+
+
+def overlay_rgb(
+    image: np.ndarray,
+    pred: np.ndarray | None = None,
+    truth: np.ndarray | None = None,
+    channel: int = FLAIR,
+    scale: int = 2,
+) -> np.ndarray:
+    """One slice as an RGB uint8 picture for the demo, without matplotlib.
+
+    The channel (FLAIR by default) is shown in grey with its contrast stretched, the outline of
+    the ground truth in green and that of the prediction in red, enlarged `scale` times.
+    """
+    grey = np.asarray(image[..., channel] if np.ndim(image) == 3 else image, dtype=np.float64)
+    top = np.percentile(grey, 99.5)
+    grey = np.clip(grey * (255.0 / top if top > 0 else 1.0), 0, 255).astype(np.uint8)
+    rgb = np.repeat(grey[..., None], 3, axis=-1).repeat(scale, axis=0).repeat(scale, axis=1)
+    for mask, color in ((truth, (0, 255, 0)), (pred, (255, 0, 0))):
+        if mask is not None:
+            big = np.asarray(mask, dtype=bool).repeat(scale, axis=0).repeat(scale, axis=1)
+            rgb[find_boundaries(big, mode="inner")] = color
+    return rgb

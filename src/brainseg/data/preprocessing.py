@@ -9,6 +9,7 @@ at the top of the head.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from pathlib import Path
 
 import numpy as np
@@ -27,6 +28,23 @@ def head_region(image: np.ndarray, threshold: float = HEAD_THRESHOLD) -> np.ndar
     return ndi.binary_fill_holes(image.max(axis=-1) > threshold)
 
 
+def image_stats(
+    images: Iterable[np.ndarray], threshold: float = HEAD_THRESHOLD
+) -> tuple[np.ndarray, np.ndarray]:
+    """Mean and std of each channel inside the head region, pooled over the HxWx3 `images` of one
+    scan (the slices of a scan on disk, or a scan uploaded to the demo)."""
+    total, total_sq, count = np.zeros(3), np.zeros(3), 0
+    for image in images:
+        pixels = image[head_region(image, threshold)].astype(np.float64)
+        total += pixels.sum(axis=0)
+        total_sq += np.square(pixels).sum(axis=0)
+        count += len(pixels)
+    if count == 0:
+        raise ValueError("No head pixels in the scan; check the head threshold")
+    mean = total / count
+    return mean, np.sqrt(np.maximum(total_sq / count - mean**2, 0.0))
+
+
 def compute_scan_stats(index: pd.DataFrame, threshold: float = HEAD_THRESHOLD) -> pd.DataFrame:
     """Mean and std of each channel inside the head region, pooled over all slices of a scan.
 
@@ -34,17 +52,10 @@ def compute_scan_stats(index: pd.DataFrame, threshold: float = HEAD_THRESHOLD) -
     """
     rows = []
     for scan_id, paths in index.groupby("scan_id").image_path:
-        total, total_sq, count = np.zeros(3), np.zeros(3), 0
-        for path in paths:
-            image = read_image(path)
-            pixels = image[head_region(image, threshold)].astype(np.float64)
-            total += pixels.sum(axis=0)
-            total_sq += np.square(pixels).sum(axis=0)
-            count += len(pixels)
-        if count == 0:
-            raise ValueError(f"No head pixels in scan {scan_id}; check the head threshold")
-        mean = total / count
-        std = np.sqrt(np.maximum(total_sq / count - mean**2, 0.0))
+        try:
+            mean, std = image_stats((read_image(path) for path in paths), threshold)
+        except ValueError as error:
+            raise ValueError(f"Scan {scan_id}: {error}") from error
         rows.append(
             {
                 "scan_id": scan_id,

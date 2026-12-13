@@ -14,6 +14,10 @@ checkpoints/
 wandb/
 mlruns/
 
+# Demo: examples are dataset slices (scripts/make_demo_examples.py), Gradio cache
+app/examples/
+.gradio/
+
 # Python
 __pycache__/
 *.py[cod]

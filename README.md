@@ -7,7 +7,9 @@ and test data.
 **Result on 17 held-out test patients:** mean per-patient 3D Dice **0.871** (95% CI
 0.836–0.903) with an ImageNet-pretrained ResNet34 U-Net, against 0.808 for a U-Net trained from
 scratch. Every choice was made on validation first; the test set was evaluated once
-([results](#results)).
+([results](#results)). From the masks, tumour volume is measured with ICC 0.98, and tumour
+compactness differs between genomic subtypes after correction for multiple testing
+([Phase 7](#from-masks-to-measurements-phase-7)).
 
 > Work in progress. See the [roadmap](#roadmap).
 
@@ -26,10 +28,10 @@ lower-grade glioma collection, obtained from The Cancer Imaging Archive (TCIA).
 ```
 ├── configs/            default.yaml, debug/kaggle overrides, experiments/ (one change each)
 ├── data/               raw/ and processed/ are git-ignored; splits.csv is committed
-├── notebooks/          01 EDA, 02 pipeline, 03 baseline, 04 experiments, 05 val tuning, 06 test
+├── notebooks/          01 EDA, 02 pipeline, 03 baseline, 04 experiments, 05-06 eval, 07 genomics
 ├── outputs/            git-ignored runs: phase4/, phase5/{round1,round2,final}/, evaluation/
 ├── reports/figures/    figures used in the README and write-up
-├── scripts/            download_data.sh
+├── scripts/            download_data.sh, make_demo_examples.py, deploy_space.py
 ├── src/brainseg/
 │   ├── data/           slice index, patient split, normalisation, augmentation, Dataset, data.csv
 │   ├── models/         unet.py (from scratch); smp U-Net / U-Net++ with pretrained encoders
@@ -41,10 +43,11 @@ lower-grade glioma collection, obtained from The Cancer Imaging Archive (TCIA).
 │   ├── evaluate.py     CLI: predict runs on val/test (cached, optional TTA), score, ensemble
 │   ├── features.py     tumour size and shape per patient (volume, solidity, circularity, ...)
 │   ├── stats.py        ICC, Bland-Altman, association tests with effect sizes, FDR
+│   ├── inference.py    segment any scan with the training preprocessing (used by the demo)
 │   ├── config.py       config loading with inheritance and CLI overrides
 │   ├── utils.py        seeding, device selection, run directories
 │   └── viz.py          MRI + mask plotting helpers
-├── app/                Gradio demo
+├── app/                Gradio demo: app.py, Space card and requirements, model card
 └── tests/
 ```
 
@@ -125,6 +128,32 @@ threshold and the post-processing with a rule fixed in advance and writes
 `configs/evaluation.yaml`. [notebooks/06_test_evaluation.ipynb](notebooks/06_test_evaluation.ipynb)
 then evaluates the test set; it refuses to run until that file and notebook 05 are committed.
 
+### Demo (Phase 8)
+
+A Gradio app ([app/app.py](app/app.py)) segments a scan slice by slice, shows the outline on
+each slice, and measures the tumour (volume, compactness). With a manual mask it also reports
+the 3D Dice. Three test patients serve as examples: a typical case, the best one and the
+hardest one. On those examples the app reproduces the test-set Dice exactly, because it applies
+the training preprocessing through [src/brainseg/inference.py](src/brainseg/inference.py).
+
+```bash
+make demo-examples   # save the three test patients to app/examples (git-ignored)
+make demo            # run locally with the main model's seed-42 checkpoint
+```
+
+To publish it on Hugging Face Spaces, log in with a write token (`hf auth login`) and push this
+repository first: the Space installs `brainseg` from GitHub. Then:
+
+```bash
+make deploy-dry-run  # list what would be uploaded
+uv run python scripts/deploy_space.py --checkpoint <best.pt> [--public] [--no-examples]
+```
+
+The script uploads the checkpoint to a model repo with a [model card](app/MODEL_CARD.md), and
+`app/` to a Gradio Space that downloads the model from there. Both repos are private unless
+`--public` is given. The examples are dataset slices, so check the dataset's terms of use
+before publishing them.
+
 ### Developing on an Intel Mac
 
 PyTorch's last Intel-Mac release is 2.2.2, which needs NumPy 1.x. `pyproject.toml` pins
@@ -179,7 +208,7 @@ gamma. No vertical flip.
 - [x] Phase 4: baseline U-Net implemented from scratch
 - [x] Phase 5: experiments (loss, sampling, pretrained encoder, 2.5D input, combinations)
 - [x] Phase 6: evaluation and error analysis
-- [ ] Phase 7: tumour volume and shape features vs. genomic subtypes
+- [x] Phase 7: tumour volume and shape features vs. genomic subtypes
 - [ ] Phase 8: Gradio demo on Hugging Face Spaces
 - [ ] Phase 9: write-up
 
@@ -195,7 +224,8 @@ end of Phase 6.
 | U-Net with ImageNet ResNet34 encoder | 0.832 ± 0.021 | 0.855 ± 0.017 | [0.816, 0.892] |
 | **+ tumour-weighted sampler + Focal Tversky (chosen)** | **0.851 ± 0.002** | **0.871 ± 0.001** | [0.836, 0.903] |
 
-The sections below follow the project in order: baseline, experiments, inference pipeline, test.
+The sections below follow the project in order: baseline, experiments, inference pipeline,
+test, and measurements derived from the masks.
 
 ### Baseline (Phase 4)
 
@@ -340,6 +370,53 @@ Full analysis: [notebooks/06_test_evaluation.ipynb](notebooks/06_test_evaluation
 ![Per-patient 3D Dice on validation and test, for each model](reports/figures/evaluation_test_per_patient.png)
 
 ![The five worst test patients; green: ground truth, red: prediction](reports/figures/evaluation_test_worst.png)
+
+### From masks to measurements (Phase 7)
+
+Two questions, with a protocol written before the analysis: can the model *measure* a tumour,
+and is tumour shape related to the genomic subtypes in `data.csv` (the question of Buda et al.,
+2019)? Features per patient: volume, number of slices, largest area and number of 3D
+components, plus solidity, eccentricity, circularity and extent of the largest tumour section.
+Sizes are voxel counts, because the images carry no physical spacing.
+
+**1. The model measures size excellently and shape moderately.** The model's masks were
+compared with the manual masks on the 34 held-out patients (validation and test):
+
+| Feature | ICC(2,1) | Agreement (Koo & Li, 2016) |
+|---|---:|---|
+| Volume | 0.98 | excellent; bias +5%, 95% limits −32% to +43% |
+| Largest area / number of slices | 0.99 / 0.96 | excellent |
+| Solidity | 0.79 | good |
+| Circularity / extent / eccentricity | 0.70 / 0.68 / 0.62 | moderate |
+| Number of 3D components | ≈ 0 | unusable: small false alarms count as components |
+
+The largest volume errors (about ±50%) are all on small tumours, the size range that is also
+hardest to segment.
+
+**2. Tumour compactness differs between genomic subtypes.** All 55 planned tests were run on the
+manual masks of the 110 patients, with Benjamini–Hochberg correction:
+
+- **12 tests remain significant (q < 0.05).** Fewer than one of them is expected to be a false
+  positive.
+- **The strongest signal is compactness:** solidity, circularity and extent differ between
+  RNASeq, CN, COC, Methylation and Oncosign clusters and between the grade codes. The strongest
+  pair is solidity × RNASeqCluster (ε² = 0.30, q = 0.0003). In each clustering, one group has
+  clearly less compact, more irregular tumours.
+- **Volume differs more weakly** (RPPA, Methylation and CN clusters). It remains unrelated to
+  grade and histological type, as in the EDA. Age and gender show no association.
+- **Four of the five solidity associations reappear with the model's own masks** on the
+  held-out patients. No tested feature differs between institutions.
+
+**Read with care.** The genomic clusterings are related to each other (COCCluster integrates
+the others), so the 12 results are probably one pattern seen several times. The cluster codes
+are undocumented in the dataset, so the groups cannot be named here. With 110 patients and no
+independent cohort, these are associations, not causes or predictions.
+
+Full analysis: [notebooks/07_volume_and_genomics.ipynb](notebooks/07_volume_and_genomics.ipynb).
+
+![Tumour volume from the model against the manual masks, and Bland–Altman plot](reports/figures/features_agreement.png)
+
+![p-values of all planned tests; stars: q < 0.05](reports/figures/features_associations.png)
 
 ## Limitations
 

@@ -1,0 +1,6 @@
+# Hugging Face Space dependencies (Gradio itself comes from sdk_version in README.md).
+# CPU-only PyTorch: the Space runs on CPU, and the CPU wheel is far smaller than the CUDA one.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch
+segmentation-models-pytorch>=0.3
+brainseg @ git+https://github.com/truongdongto/brain-mri-segmentation-with-unet.git@main
