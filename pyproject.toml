@@ -37,8 +37,16 @@ dev = [
 ]
 # Phase 5: experiment tracking and pretrained encoders
 experiments = ["wandb>=0.17", "segmentation-models-pytorch>=0.3"]
-# Phase 8: demo app
-app = ["gradio>=4"]
+# Phase 8: demo app, and ONNX export (onnx) and its check (onnxruntime) for the static
+# in-browser demo. On Intel Macs (NumPy 1.x): onnx < 1.18, whose newer releases need a NumPy-2
+# ml-dtypes, and onnxruntime <= 1.23.2, the last release with Intel-Mac wheels.
+app = [
+    "gradio>=4",
+    "onnx>=1.15; sys_platform != 'darwin' or platform_machine != 'x86_64'",
+    "onnx>=1.15,<1.18; sys_platform == 'darwin' and platform_machine == 'x86_64'",
+    "onnxruntime>=1.17; sys_platform != 'darwin' or platform_machine != 'x86_64'",
+    "onnxruntime>=1.17,<=1.23.2; sys_platform == 'darwin' and platform_machine == 'x86_64'",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/brainseg"]

@@ -33,7 +33,11 @@ standard deviation, computed inside the head region over all of its slices, then
 Segmenter` from the project, which reproduces this exactly.
 
 The checkpoint (`model.pt`) holds the weights (`model`), the full training configuration
-(`config`) and the validation metrics of the saved epoch (`metrics`).
+(`config`) and the validation metrics of the saved epoch (`metrics`). `model.onnx` is the same
+network for ONNX Runtime: input `image` (N x 3 x 256 x 256, z-scored as above), output `logits`
+(N x 1 x 256 x 256); on the example scans its masks are identical to those of PyTorch. The
+[demo Space](https://huggingface.co/spaces/truongdongto/brain-mri-lgg-segmentation) runs it in
+the browser.
 
 ## Evaluation
 

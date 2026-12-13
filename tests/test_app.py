@@ -92,8 +92,31 @@ def test_deploy_dry_run_lists_the_space_files(tmp_path):
     checkpoint.write_bytes(b"0" * 1000)
     script = Path(__file__).resolve().parents[1] / "scripts/deploy_space.py"
     args = [sys.executable, str(script), "--checkpoint", str(checkpoint), "--dry-run"]
-    out = subprocess.run(args, capture_output=True, text=True, check=True).stdout
-    assert "app.py" in out and "requirements.txt" in out and "README.md" in out
+    gradio = subprocess.run([*args, "--kind", "gradio"], capture_output=True, text=True)
+    out = gradio.stdout
+    assert "Space (gradio, private)" in out and "app.py" in out and "requirements.txt" in out
     assert "MODEL_CARD.md" not in out.split("Space")[1] and ".gitkeep" not in out
-    out = subprocess.run([*args, "--no-examples"], capture_output=True, text=True).stdout
-    assert "examples/" not in out
+    out = subprocess.run(
+        [*args, "--kind", "gradio", "--no-examples"], capture_output=True, text=True
+    )
+    assert "examples/" not in out.stdout
+
+
+def test_space_lists_only_the_page_files(tmp_path):
+    import importlib.util
+
+    script = Path(__file__).resolve().parents[1] / "scripts/deploy_space.py"
+    spec = importlib.util.spec_from_file_location("deploy_space", script)
+    deploy = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(deploy)
+    for name in (
+        "index.html",
+        "app.js",
+        "dev/check_pipeline.mjs",
+        "examples/a.bin.gz",
+        ".DS_Store",
+    ):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("x")
+    files = deploy.space_files(tmp_path, [*deploy.COMMON_IGNORE, "dev/*"])
+    assert files == ["app.js", "examples/a.bin.gz", "index.html"]

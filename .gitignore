@@ -14,8 +14,12 @@ checkpoints/
 wandb/
 mlruns/
 
-# Demo: examples are dataset slices (scripts/make_demo_examples.py), Gradio cache
+# Demo: examples are dataset slices (scripts/make_demo_examples.py), the ONNX model and its
+# settings are exported (scripts/export_onnx.py), Gradio cache
 app/examples/
+space/examples/
+space/model.onnx
+space/model.json
 .gradio/
 
 # Python

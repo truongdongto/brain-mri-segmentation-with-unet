@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help install demo demo-examples deploy-dry-run data lint format test check-config check-data overfit train resume notebook
+.PHONY: help install demo demo-examples demo-static export-onnx deploy-dry-run data lint format test check-config check-data overfit train resume notebook
 
 CONFIG ?= configs/default.yaml
 STEPS ?= 200
@@ -45,11 +45,17 @@ notebook:  ## Start JupyterLab using the project environment
 
 CHECKPOINT ?= $(firstword $(wildcard outputs/phase5/final/*_final-r34-sampler-ft-s42/best.pt))
 
-demo-examples:  ## Save three test patients as demo examples in app/examples
+demo-examples:  ## Save three test patients as demo examples (app/examples, space/examples)
 	uv run python scripts/make_demo_examples.py
 
 demo:  ## Run the Gradio demo locally (CHECKPOINT=path/to/best.pt)
 	BRAINSEG_CHECKPOINT=$(CHECKPOINT) uv run python app/app.py
+
+export-onnx:  ## Export the demo model to space/model.onnx and check it against PyTorch
+	uv run python scripts/export_onnx.py --checkpoint $(CHECKPOINT)
+
+demo-static:  ## Serve the static (in-browser) demo at http://localhost:8000
+	cd space && uv run python -m http.server 8000
 
 deploy-dry-run:  ## Show what scripts/deploy_space.py would upload
 	uv run python scripts/deploy_space.py --checkpoint $(CHECKPOINT) --dry-run
