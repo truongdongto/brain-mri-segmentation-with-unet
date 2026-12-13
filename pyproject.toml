@@ -7,6 +7,7 @@ name = "brainseg"
 version = "0.1.0"
 description = "FLAIR abnormality segmentation in brain MRI of lower-grade glioma patients with U-Net"
 readme = "README.md"
+license = "MIT"
 requires-python = ">=3.10"
 dependencies = [
     # PyTorch stopped shipping Intel-Mac wheels after 2.2.2, which needs NumPy 1.x.

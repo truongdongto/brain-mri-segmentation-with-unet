@@ -157,6 +157,13 @@ demo are described in [docs/usage.md](docs/usage.md).
   checked)
 - [ ] Phase 9: write-up
 
+## License
+
+The code is released under the [MIT License](LICENSE). The license does not cover the data: the
+LGG MRI Segmentation images and masks, and the model weights trained on them, are subject to the
+dataset's terms of use (Kaggle and The Cancer Imaging Archive). Please cite Buda et al. (2019),
+below, when using them.
+
 ## Data and citation
 
 [LGG MRI Segmentation](https://www.kaggle.com/datasets/mateuszbuda/lgg-mri-segmentation): brain

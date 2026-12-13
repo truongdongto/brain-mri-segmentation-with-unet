@@ -35,3 +35,6 @@ __pycache__/
 .env
 kaggle.json
 .DS_Store
+
+# Personal notes (CV, interview preparation): never committed
+notes/
